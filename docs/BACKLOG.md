@@ -16,7 +16,8 @@ Open questions:
 - Prerequisite for the comparison items below.
 
 ## Planned vs. actual vs. predicted progress
-Overlays that can be on together, all following the timeline:
+Overlays that can be on together, all following the timeline.
+Colours (in `RouteColors`): **planned = blue**, **actual track = bright fuchsia**, **predicted = red**.
 - **Route** (planned): the route line, with where you *should* be at the timeline's time
   given your planned start and speed.
 - **Track** (actual): what you recorded, with where you *were* at the timeline's time. *(built)*

@@ -100,18 +100,8 @@ final class TrackService: NSObject, CLLocationManagerDelegate {
     /// Average speed in knots.
     var averageKnots: Double { elapsed > 60 ? distanceNM / (elapsed / 3600) : 0 }
 
-    /// Where you were at `date`, interpolated between saved points. Nil outside the track.
-    func position(at date: Date) -> CLLocationCoordinate2D? {
-        guard let first = points.first, let last = points.last,
-              date >= first.time, date <= last.time else { return nil }
-        guard let next = points.firstIndex(where: { $0.time >= date }) else { return last.coordinate }
-        if next == 0 { return first.coordinate }
-        let a = points[next - 1], b = points[next]
-        let span = b.time.timeIntervalSince(a.time)
-        let t = span > 0 ? date.timeIntervalSince(a.time) / span : 0
-        return CLLocationCoordinate2D(latitude: a.latitude + (b.latitude - a.latitude) * t,
-                                      longitude: a.longitude + (b.longitude - a.longitude) * t)
-    }
+    /// Where you were at `date` (nil before the track starts; your last point after it ends).
+    func position(at date: Date) -> CLLocationCoordinate2D? { points.position(at: date) }
 
     // MARK: - CLLocationManagerDelegate
 

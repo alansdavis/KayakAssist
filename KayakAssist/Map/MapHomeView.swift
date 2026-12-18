@@ -15,8 +15,8 @@ struct MapHomeView: View {
         ZStack(alignment: .bottom) {
             ChartMapView(controller: controller, detail: settings.detail, online: network.isOnline,
                          onLongPress: { showTools = true },
-                         track: showsTrack ? tracker.points.map(\.coordinate) : [],
-                         trackMarker: showsTrack && settings.showTimeline ? tracker.position(at: time.selected) : nil)
+                         trackPoints: showsTrack ? tracker.points : [],
+                         trackTime: settings.showTimeline ? time.selected : nil)
                 .ignoresSafeArea(edges: .top)
                 .overlay(alignment: .top) {
                     if tracker.isTracking || (showsTrack && !tracker.points.isEmpty) { trackChip }
@@ -112,14 +112,22 @@ struct MapHomeView: View {
                 .buttonStyle(.bordered)
                 .accessibilityLabel("One hour later")
             }
+            Slider(value: Binding(
+                get: { time.selected.timeIntervalSince(time.today.lowerBound) },
+                set: { time.set(time.today.lowerBound.addingTimeInterval($0)) }
+            ), in: 0...(24 * 3600), step: 60)
+            .accessibilityLabel("Time of day")
+            .accessibilityValue(time.selected.formatted(date: .omitted, time: .shortened))
             HStack(spacing: 16) {
                 Button("−15 min") { time.step(minutes: -15) }
                 Button("Now") { time.jumpToNow() }
                 Button("+15 min") { time.step(minutes: 15) }
             }
             .font(.footnote.weight(.semibold))
-            if showsTrack, tracker.position(at: time.selected) != nil {
-                Text("Your position at this time is marked on the track.")
+            if showsTrack, let first = tracker.points.first {
+                Text(time.selected < first.time
+                     ? "Before your track started at \(first.time.formatted(date: .omitted, time: .shortened))."
+                     : "Track shown up to this time; the ring marks where you were.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

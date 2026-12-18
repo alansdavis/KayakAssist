@@ -13,7 +13,7 @@ final class TimeCursor {
     init(now: Date = .now, hoursAhead: Int = 72) {
         let hour = Calendar.current.dateInterval(of: .hour, for: now)?.start ?? now
         let dayStart = Calendar.current.startOfDay(for: now)
-        selected = hour
+        selected = now
         range = dayStart...hour.addingTimeInterval(TimeInterval(hoursAhead * 3600))
     }
 
@@ -23,6 +23,15 @@ final class TimeCursor {
     }
 
     func step(hours: Int) { step(minutes: hours * 60) }
+
+    /// Sets the time directly (from the slider), kept within range.
+    func set(_ date: Date) { selected = min(max(date, range.lowerBound), range.upperBound) }
+
+    /// Today, midnight to midnight: the slider's range.
+    var today: ClosedRange<Date> {
+        let start = range.lowerBound
+        return start...start.addingTimeInterval(24 * 3600)
+    }
 
     func jumpToNow() {
         let now = Date()
