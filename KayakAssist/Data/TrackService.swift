@@ -14,6 +14,32 @@ struct TrackPoint: Codable, Equatable {
     var location: CLLocation { CLLocation(latitude: latitude, longitude: longitude) }
 }
 
+/// A track kept with "Save".
+struct SavedTrack: Codable {
+    let name: String
+    let startedAt: Date
+    let points: [TrackPoint]
+}
+
+/// What the app lists about a saved track.
+struct SavedTrackInfo: Identifiable {
+    let url: URL
+    let name: String
+    let startedAt: Date
+    let distanceNM: Double
+    var id: URL { url }
+}
+
+extension Array where Element == TrackPoint {
+    /// Total distance in nautical miles.
+    var distanceNM: Double {
+        guard count > 1 else { return 0 }
+        var metres = 0.0
+        for i in 1..<count { metres += self[i].location.distance(from: self[i - 1].location) }
+        return metres / 1852
+    }
+}
+
 /// Records your track while paddling, saving a point at most once per `interval`.
 ///
 /// Power: a kayak moves ~1.5 m/s, so GPS only wakes the app after roughly half an
@@ -29,6 +55,15 @@ final class TrackService: NSObject, CLLocationManagerDelegate {
     private(set) var isTracking = false
     private(set) var points: [TrackPoint] = []
     private(set) var startedAt: Date?
+    /// The current track has been saved and nothing was added since.
+    private(set) var isSaved = false
+    private(set) var savedTracks: [SavedTrackInfo] = []
+
+    /// Simulator only: how much faster than real time the GPX file plays (1, 10 or 60),
+    /// so speeds and times read as they would on the water. Always 1 on a real phone.
+    var timeScale: Double = TrackService.storedTimeScale {
+        didSet { UserDefaults.standard.set(timeScale, forKey: "trackTimeScale") }
+    }
 
     /// Seconds between saved points: 10 s to 60 min, 30 s by default. Remembered.
     var interval: TimeInterval = TrackService.storedInterval {
@@ -48,14 +83,26 @@ final class TrackService: NSObject, CLLocationManagerDelegate {
         manager.activityType = .otherNavigation
         manager.pausesLocationUpdatesAutomatically = false
         load()
+        loadSavedList()
         if isTracking { resume() }
     }
 
     // MARK: - Control
 
+    /// Starts a new, empty track (the current one should be saved or discarded first).
     func start() {
         points = []
         startedAt = Date()
+        isSaved = false
+        isTracking = true
+        save()
+        resume()
+    }
+
+    /// Carries on recording the current track after a stop.
+    func continueTrack() {
+        guard !isTracking else { return }
+        if startedAt == nil { startedAt = Date() }
         isTracking = true
         save()
         resume()
@@ -65,6 +112,38 @@ final class TrackService: NSObject, CLLocationManagerDelegate {
         isTracking = false
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
+        save()
+    }
+
+    var hasUnsavedTrack: Bool { !points.isEmpty && !isSaved }
+
+    var defaultName: String {
+        "Paddle " + (startedAt ?? Date()).formatted(date: .abbreviated, time: .shortened)
+    }
+
+    /// Keeps a copy of the current track under Tracks/ in the app's files.
+    func saveCurrent(name: String) {
+        guard !points.isEmpty, let dir = Self.tracksFolder else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let track = SavedTrack(name: trimmed.isEmpty ? defaultName : trimmed,
+                               startedAt: startedAt ?? points[0].time, points: points)
+        let url = dir.appendingPathComponent("\(UUID().uuidString).json")
+        do {
+            try JSONEncoder().encode(track).write(to: url, options: .atomic)
+            isSaved = true
+            save()
+            loadSavedList()
+        } catch {
+            print("Couldn't save track: \(error)")
+        }
+    }
+
+    /// Clears the current track from the map without saving it.
+    func discardCurrent() {
+        if isTracking { stop() }
+        points = []
+        startedAt = nil
+        isSaved = false
         save()
     }
 
@@ -85,16 +164,18 @@ final class TrackService: NSObject, CLLocationManagerDelegate {
     // MARK: - Stats
 
     /// Total distance in nautical miles.
-    var distanceNM: Double {
-        guard points.count > 1 else { return 0 }
-        var metres = 0.0
-        for i in 1..<points.count { metres += points[i].location.distance(from: points[i - 1].location) }
-        return metres / 1852
-    }
+    var distanceNM: Double { points.distanceNM }
 
     var elapsed: TimeInterval {
         guard let startedAt else { return 0 }
-        return (isTracking ? Date() : (points.last?.time ?? startedAt)).timeIntervalSince(startedAt)
+        let real = (isTracking ? Date() : (points.last?.time ?? startedAt)).timeIntervalSince(startedAt)
+        return real * timeScale
+    }
+
+    /// Speed at the latest point, in knots (nil if unknown).
+    var currentKnots: Double? {
+        guard let speed = points.last?.speed, speed >= 0 else { return nil }
+        return speed / timeScale * 3600 / 1852
     }
 
     /// Average speed in knots.
@@ -114,7 +195,10 @@ final class TrackService: NSObject, CLLocationManagerDelegate {
                                      time: fix.timestamp, speed: fix.speed))
             added = true
         }
-        if added { save() }
+        if added {
+            isSaved = false
+            save()
+        }
     }
 
     // MARK: - Storage (survives the app being closed mid-trip)
@@ -123,6 +207,37 @@ final class TrackService: NSObject, CLLocationManagerDelegate {
         var isTracking: Bool
         var startedAt: Date?
         var points: [TrackPoint]
+        var isSaved: Bool?
+    }
+
+    private static var storedTimeScale: Double {
+        #if targetEnvironment(simulator)
+        let value = UserDefaults.standard.double(forKey: "trackTimeScale")
+        return value > 0 ? value : 1
+        #else
+        return 1
+        #endif
+    }
+
+    private static var tracksFolder: URL? {
+        guard let base = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                      appropriateFor: nil, create: true) else { return nil }
+        let dir = base.appendingPathComponent("Tracks", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    private func loadSavedList() {
+        guard let dir = Self.tracksFolder,
+              let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+        else { return }
+        savedTracks = files.filter { $0.pathExtension == "json" }.compactMap { url in
+            guard let data = try? Data(contentsOf: url),
+                  let track = try? JSONDecoder().decode(SavedTrack.self, from: data) else { return nil }
+            return SavedTrackInfo(url: url, name: track.name, startedAt: track.startedAt,
+                                  distanceNM: track.points.distanceNM)
+        }
+        .sorted { $0.startedAt > $1.startedAt }
     }
 
     private static var storedInterval: TimeInterval {
@@ -138,7 +253,7 @@ final class TrackService: NSObject, CLLocationManagerDelegate {
 
     private func save() {
         guard let fileURL else { return }
-        let saved = Saved(isTracking: isTracking, startedAt: startedAt, points: points)
+        let saved = Saved(isTracking: isTracking, startedAt: startedAt, points: points, isSaved: isSaved)
         try? JSONEncoder().encode(saved).write(to: fileURL, options: .atomic)
     }
 
@@ -148,5 +263,6 @@ final class TrackService: NSObject, CLLocationManagerDelegate {
         isTracking = saved.isTracking
         startedAt = saved.startedAt
         points = saved.points
+        isSaved = saved.isSaved ?? false
     }
 }

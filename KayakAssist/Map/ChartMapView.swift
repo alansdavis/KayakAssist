@@ -17,6 +17,9 @@ struct ChartMapView: UIViewRepresentable {
     var trackPoints: [TrackPoint] = []
     /// The timeline's time: the track is shown up to here, with a marker. Nil shows it all.
     var trackTime: Date? = nil
+    /// Keep your position centred (while recording). Dragging the chart pauses this;
+    /// it re-centres after a short pause.
+    var followUser = false
     var center = CLLocationCoordinate2D(latitude: 43.97, longitude: -69.34) // Muscongus Bay
     var zoom = 12.0
 
@@ -67,6 +70,11 @@ struct ChartMapView: UIViewRepresentable {
             coordinator.maxZoom = tileMaxZoom
             if let style = map.style { ChartStyle.apply(detail, maxZoom: tileMaxZoom, to: style) }
         }
+        if coordinator.followUser != followUser {
+            coordinator.followUser = followUser
+            if followUser { map.setUserTrackingMode(.follow, animated: true, completionHandler: nil) }
+            else { coordinator.cancelRefollow() }
+        }
         if coordinator.trackPoints.count != trackPoints.count || coordinator.trackTime != trackTime {
             coordinator.trackPoints = trackPoints
             coordinator.trackTime = trackTime
@@ -81,6 +89,9 @@ struct ChartMapView: UIViewRepresentable {
         var onRegionChange: ((MLNCoordinateBounds, Double) -> Void)?
         var trackPoints: [TrackPoint] = []
         var trackTime: Date?
+        var followUser = false
+        private var refollow: DispatchWorkItem?
+        static let refollowDelay: TimeInterval = 10
 
         init(detail: ChartDetail, maxZoom: Double, onLongPress: @escaping () -> Void,
              onRegionChange: ((MLNCoordinateBounds, Double) -> Void)?) {
@@ -96,8 +107,27 @@ struct ChartMapView: UIViewRepresentable {
             onRegionChange?(mapView.visibleCoordinateBounds, mapView.zoomLevel)
         }
 
-        func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+        func mapView(_ mapView: MLNMapView, regionDidChangeWith reason: MLNCameraChangeReason, animated: Bool) {
             onRegionChange?(mapView.visibleCoordinateBounds, mapView.zoomLevel)
+            let gestures: MLNCameraChangeReason = [.gesturePan, .gesturePinch, .gestureZoomIn, .gestureZoomOut,
+                                                   .gestureOneFingerZoom, .gestureRotate, .gestureTilt]
+            if followUser, !reason.intersection(gestures).isEmpty { scheduleRefollow(mapView) }
+        }
+
+        /// After you drag away while recording, come back to your position once you stop touching.
+        private func scheduleRefollow(_ mapView: MLNMapView) {
+            refollow?.cancel()
+            let work = DispatchWorkItem { [weak self, weak mapView] in
+                guard let self, self.followUser, let mapView, mapView.userTrackingMode != .follow else { return }
+                mapView.setUserTrackingMode(.follow, animated: true, completionHandler: nil)
+            }
+            refollow = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.refollowDelay, execute: work)
+        }
+
+        func cancelRefollow() {
+            refollow?.cancel()
+            refollow = nil
         }
 
         @objc func longPressed(_ gesture: UILongPressGestureRecognizer) {

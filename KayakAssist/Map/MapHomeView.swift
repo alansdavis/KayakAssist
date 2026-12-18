@@ -16,7 +16,8 @@ struct MapHomeView: View {
             ChartMapView(controller: controller, detail: settings.detail, online: network.isOnline,
                          onLongPress: { showTools = true },
                          trackPoints: showsTrack ? tracker.points : [],
-                         trackTime: settings.showTimeline ? time.selected : nil)
+                         trackTime: settings.showTimeline ? time.selected : nil,
+                         followUser: tracker.isTracking)
                 .ignoresSafeArea(edges: .top)
                 .overlay(alignment: .top) {
                     if tracker.isTracking || (showsTrack && !tracker.points.isEmpty) { trackChip }
@@ -62,7 +63,10 @@ struct MapHomeView: View {
                 }
                 Text(String(format: "%.2f nm", tracker.distanceNM))
                 Text(Duration.seconds(tracker.elapsed).formatted(.time(pattern: .hourMinute)))
-                Text(String(format: "%.1f kt avg", tracker.averageKnots))
+                if let now = tracker.currentKnots, tracker.isTracking {
+                    Text(String(format: "%.1f kt", now))
+                }
+                Text(String(format: "%.1f avg", tracker.averageKnots))
             }
             .font(.subheadline.weight(.semibold).monospacedDigit())
             .padding(.horizontal, 12).padding(.vertical, 8)

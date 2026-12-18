@@ -9,6 +9,9 @@ struct ToolGridView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
+    @State private var showSave = false
+    @State private var showNewTrack = false
+    @State private var trackName = ""
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 18), count: 4)
 
@@ -40,27 +43,8 @@ struct ToolGridView: View {
                 }
                 .padding(.horizontal, 24)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Tracking").font(.headline)
-                    HStack {
-                        Button {
-                            if tracker.isTracking { tracker.stop() } else { tracker.start() }
-                        } label: {
-                            Label(tracker.isTracking ? "Stop track" : "Start track",
-                                  systemImage: tracker.isTracking ? "stop.circle.fill" : "record.circle")
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(tracker.isTracking ? .red : .accentColor)
-                        Spacer()
-                        Picker("Save a point every", selection: $tracker.interval) {
-                            ForEach(TrackService.intervalChoices, id: \.self) { Text(Self.intervalLabel($0)).tag($0) }
-                        }
-                        .pickerStyle(.menu)
-                    }
-                    Text("Saves your position every \(Self.intervalLabel(tracker.interval)). Longer gaps save battery.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 24)
+                trackingSection
+                    .padding(.horizontal, 24)
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Chart detail").font(.headline)
@@ -85,6 +69,82 @@ struct ToolGridView: View {
         }
         .onAppear {
             withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75)) { appeared = true }
+        }
+    }
+
+    private var trackingSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Tracking").font(.headline)
+
+            if tracker.isTracking {
+                Button { tracker.stop() } label: {
+                    Label("Stop track", systemImage: "stop.circle.fill")
+                }
+                .buttonStyle(.borderedProminent).tint(.red)
+            } else if tracker.points.isEmpty {
+                Button { tracker.start() } label: {
+                    Label("Start track", systemImage: "record.circle")
+                }
+                .buttonStyle(.borderedProminent)
+            } else {
+                HStack(spacing: 8) {
+                    Button { tracker.continueTrack() } label: { Label("Continue", systemImage: "play.fill") }
+                        .buttonStyle(.borderedProminent)
+                    Button {
+                        trackName = tracker.defaultName
+                        showSave = true
+                    } label: { Label("Save…", systemImage: "square.and.arrow.down") }
+                        .buttonStyle(.bordered)
+                        .disabled(!tracker.hasUnsavedTrack)
+                    Button {
+                        if tracker.hasUnsavedTrack { showNewTrack = true } else { tracker.start() }
+                    } label: { Label("New", systemImage: "plus") }
+                        .buttonStyle(.bordered)
+                }
+                Text(String(format: "Stopped · %.2f nm · ", tracker.distanceNM)
+                     + (tracker.hasUnsavedTrack ? "not saved" : "saved"))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+
+            HStack {
+                Text("Save a point every").font(.subheadline)
+                Spacer()
+                Picker("Save a point every", selection: $tracker.interval) {
+                    ForEach(TrackService.intervalChoices, id: \.self) { Text(Self.intervalLabel($0)).tag($0) }
+                }
+                .pickerStyle(.menu)
+            }
+            Text("Longer gaps save battery. \(tracker.savedTracks.count) saved track\(tracker.savedTracks.count == 1 ? "" : "s").")
+                .font(.footnote).foregroundStyle(.secondary)
+
+            #if targetEnvironment(simulator)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Simulator playback speed").font(.subheadline)
+                Picker("Simulator playback speed", selection: $tracker.timeScale) {
+                    Text("1×").tag(1.0)
+                    Text("10×").tag(10.0)
+                    Text("60×").tag(60.0)
+                }
+                .pickerStyle(.segmented)
+                Text("Match the GPX file you're playing so speed and time read as on the water.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            #endif
+        }
+        .alert("Save track", isPresented: $showSave) {
+            TextField("Name", text: $trackName)
+            Button("Save") { tracker.saveCurrent(name: trackName) }
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Start a new track?", isPresented: $showNewTrack, titleVisibility: .visible) {
+            Button("Save this one, then start new") {
+                tracker.saveCurrent(name: tracker.defaultName)
+                tracker.start()
+            }
+            Button("Discard this one, then start new", role: .destructive) { tracker.start() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The current track hasn't been saved.")
         }
     }
 

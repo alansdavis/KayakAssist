@@ -26,7 +26,8 @@ Colours (in `RouteColors`): **planned = blue**, **actual track = bright fuchsia*
 - A summary line: ahead/behind plan by N minutes, distance off route.
 
 ## Tracking follow-ups
-- Track history: keep past trips, name them, export GPX.
+- Track history: a list of saved tracks to view on the chart, rename, delete and export as GPX.
+  (Saving with a name is built; tracks are stored under Tracks/ in the app's files.)
 - Live speed and heading readout; distance to next waypoint.
 - Auto-pause when stopped on shore.
 
