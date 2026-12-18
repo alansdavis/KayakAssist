@@ -8,6 +8,11 @@ final class MapSettings {
     var showZoomButtons = true
     var overlays: Set<Overlay> = [.wind, .current, .tide, .route, .course]
 
+    /// Remembered between launches.
+    var detail: ChartDetail = ChartDetail(rawValue: UserDefaults.standard.integer(forKey: "chartDetail")) ?? .standard {
+        didSet { UserDefaults.standard.set(detail.rawValue, forKey: "chartDetail") }
+    }
+
     func toggle(_ overlay: Overlay) {
         if overlays.contains(overlay) { overlays.remove(overlay) } else { overlays.insert(overlay) }
     }

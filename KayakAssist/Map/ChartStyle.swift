@@ -1,4 +1,5 @@
 import Foundation
+import MapLibre
 
 /// Map style for the NOAA Chart Display Service (official ENC data drawn with
 /// paper-chart symbols). Tiles are Web Mercator, 256 px PNG, standard zoom 2–18.
@@ -38,5 +39,28 @@ enum ChartStyle {
             try data.write(to: url, options: .atomic)
         }
         return url
+    }
+
+    /// Replaces the chart source so NOAA tiles are drawn at the size that gives
+    /// the chosen detail. The chart layer goes right above the background.
+    static func apply(_ detail: ChartDetail, to style: MLNStyle) {
+        if let layer = style.layer(withIdentifier: "noaa-chart") { style.removeLayer(layer) }
+        if let old = style.source(withIdentifier: "noaa") { style.removeSource(old) }
+        let source = MLNRasterTileSource(
+            identifier: "noaa",
+            tileURLTemplates: [noaaTileURL],
+            options: [
+                .tileSize: NSNumber(value: detail.tileSize),
+                .minimumZoomLevel: NSNumber(value: 2),
+                .maximumZoomLevel: NSNumber(value: 18),
+            ]
+        )
+        style.addSource(source)
+        let layer = MLNRasterStyleLayer(identifier: "noaa-chart", source: source)
+        if let background = style.layer(withIdentifier: "background") {
+            style.insertLayer(layer, above: background)
+        } else {
+            style.addLayer(layer)
+        }
     }
 }

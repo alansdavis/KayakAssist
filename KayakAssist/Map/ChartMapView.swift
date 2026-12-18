@@ -7,15 +7,17 @@ import MapLibre
 /// Tiles come from the offline store when downloaded, so this works with no signal.
 struct ChartMapView: UIViewRepresentable {
     var controller: MapController
+    var detail: ChartDetail = .standard
     var onLongPress: () -> Void = {}
     var center = CLLocationCoordinate2D(latitude: 43.97, longitude: -69.34) // Muscongus Bay
     var zoom = 12.0
 
-    func makeCoordinator() -> Coordinator { Coordinator(onLongPress: onLongPress) }
+    func makeCoordinator() -> Coordinator { Coordinator(detail: detail, onLongPress: onLongPress) }
 
     func makeUIView(context: Context) -> MLNMapView {
         let styleURL = try? ChartStyle.localURL()
         let map = MLNMapView(frame: .zero, styleURL: styleURL)
+        map.delegate = context.coordinator
         map.setCenter(center, zoomLevel: zoom, animated: false)
         map.minimumZoomLevel = 5
         map.maximumZoomLevel = 18
@@ -44,13 +46,27 @@ struct ChartMapView: UIViewRepresentable {
     }
 
     func updateUIView(_ map: MLNMapView, context: Context) {
-        context.coordinator.onLongPress = onLongPress
+        let coordinator = context.coordinator
+        coordinator.onLongPress = onLongPress
         controller.mapView = map
+        if coordinator.detail != detail {
+            coordinator.detail = detail
+            if let style = map.style { ChartStyle.apply(detail, to: style) }
+        }
     }
 
-    final class Coordinator: NSObject {
+    final class Coordinator: NSObject, MLNMapViewDelegate {
+        var detail: ChartDetail
         var onLongPress: () -> Void
-        init(onLongPress: @escaping () -> Void) { self.onLongPress = onLongPress }
+
+        init(detail: ChartDetail, onLongPress: @escaping () -> Void) {
+            self.detail = detail
+            self.onLongPress = onLongPress
+        }
+
+        func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+            ChartStyle.apply(detail, to: style)
+        }
 
         @objc func longPressed(_ gesture: UILongPressGestureRecognizer) {
             if gesture.state == .began { onLongPress() }

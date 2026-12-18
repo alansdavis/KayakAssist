@@ -38,6 +38,16 @@ struct ToolGridView: View {
                 }
                 .padding(.horizontal, 24)
 
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Chart detail").font(.headline)
+                    Picker("Chart detail", selection: $settings.detail) {
+                        ForEach(ChartDetail.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    Text(detailHint).font(.footnote).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 24)
+
                 Button("Done", action: onClose)
                     .font(.headline)
                     .buttonStyle(.borderedProminent)
@@ -48,6 +58,14 @@ struct ToolGridView: View {
         }
         .onAppear {
             withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75)) { appeared = true }
+        }
+    }
+
+    private var detailHint: String {
+        switch settings.detail {
+        case .simpler: "Bigger text and more place names, fewer depths."
+        case .standard: "NOAA's own detail for this zoom."
+        case .more: "More depths and symbols, smaller text."
         }
     }
 

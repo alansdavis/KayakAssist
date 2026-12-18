@@ -20,7 +20,7 @@ final class ChartDownloader {
         name: "Midcoast: Muscongus Bay",
         southWest: CLLocationCoordinate2D(latitude: 43.80, longitude: -69.60),
         northEast: CLLocationCoordinate2D(latitude: 44.10, longitude: -69.15),
-        minZoom: 8, maxZoom: 15
+        minZoom: 8, maxZoom: 16 // 16 so "More detail" works offline at zoom 15
     )
 
     private(set) var completed: UInt64 = 0

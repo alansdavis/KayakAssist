@@ -11,7 +11,7 @@ struct MapHomeView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            ChartMapView(controller: controller) { showTools = true }
+            ChartMapView(controller: controller, detail: settings.detail) { showTools = true }
                 .ignoresSafeArea(edges: .top)
 
             VStack(spacing: 10) {
