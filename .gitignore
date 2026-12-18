@@ -6,3 +6,5 @@ DerivedData/
 build/
 .swiftpm/
 *.mbtiles
+# Preloaded chart database: large, made locally with scripts/export-charts.sh
+KayakAssist/Resources/Charts/*.db

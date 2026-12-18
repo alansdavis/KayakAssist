@@ -59,6 +59,16 @@ xcodegen
 open KayakAssist.xcodeproj
 ```
 
+## Preloading charts
+
+To ship the app with charts already on it (no first-time download):
+
+1. Run the app in the simulator, open **Charts**, and let your areas finish downloading.
+2. `sh scripts/export-charts.sh` copies the chart database into `KayakAssist/Resources/Charts/`.
+3. `xcodegen`, then build. On first launch the app loads those charts.
+
+The database is kept out of git because of its size.
+
 ## Design
 
 The UI mockups are on the design canvas in Claude.

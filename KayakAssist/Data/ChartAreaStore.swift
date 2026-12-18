@@ -74,9 +74,39 @@ final class ChartAreaStore {
                 self?.lastError = error?.localizedDescription
             }
         })
+        importPreloadedChartsIfNeeded()
     }
 
     deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+
+    // MARK: - Preloaded charts
+
+    /// If the app was built with charts preloaded (scripts/export-charts.sh), load them
+    /// into the offline store once, so the chart works on first launch with no download.
+    func importPreloadedChartsIfNeeded() {
+        guard let bundled = Bundle.main.url(forResource: "preloaded-charts", withExtension: "db"),
+              let size = (try? bundled.resourceValues(forKeys: [.fileSizeKey]))?.fileSize else { return }
+        let key = "preloadedChartsImportedSize"
+        guard UserDefaults.standard.integer(forKey: key) != size else { return }
+
+        // The store merges from a writable copy.
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("preloaded-charts.db")
+        try? FileManager.default.removeItem(at: copy)
+        do { try FileManager.default.copyItem(at: bundled, to: copy) } catch {
+            lastError = "Couldn't load the built-in charts: \(error.localizedDescription)"
+            return
+        }
+        MLNOfflineStorage.shared.addContents(ofFile: copy.path) { [weak self] _, _, error in
+            DispatchQueue.main.async {
+                try? FileManager.default.removeItem(at: copy)
+                if let error {
+                    self?.lastError = "Couldn't load the built-in charts: \(error.localizedDescription)"
+                } else {
+                    UserDefaults.standard.set(size, forKey: key)
+                }
+            }
+        }
+    }
 
     // MARK: - Actions
 
