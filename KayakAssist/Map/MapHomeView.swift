@@ -1,7 +1,6 @@
 import SwiftUI
 
 /// Home screen: NOAA chart at your position, overlay toggles, time scrubber.
-/// The chart view (MapLibre + local NOAA MBTiles) is wired up in the next step.
 struct MapHomeView: View {
     @Environment(TimeCursor.self) private var time
     @State private var enabled: Set<Overlay> = [.wind, .current, .tide, .route, .course]
@@ -9,7 +8,7 @@ struct MapHomeView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color(white: 0.97).ignoresSafeArea() // placeholder for the chart
+            ChartMapView().ignoresSafeArea(edges: .top)
 
             VStack(spacing: 8) {
                 HStack {

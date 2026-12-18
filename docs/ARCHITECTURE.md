@@ -24,7 +24,10 @@ SwiftUI views (Map home, Forecast, Tides, Plan, Charts)
 
 ## Map
 
-- MapLibre Native for iOS, reading local NOAA NCDS MBTiles (raster) as the base layer.
+- MapLibre Native for iOS with the NOAA Chart Display Service as a raster source
+  (`MapServer/tile/{z}/{y}/{x}`, Web Mercator, 256 px PNG, zoom 0–16).
+- Offline: MapLibre offline packs (`MLNTilePyramidOfflineRegion`) store an area's tiles on the phone;
+  the map then reads them with no network. NOAA's weekly MBTiles packages are a possible later alternative.
 - Overlays are lightweight vector layers redrawn only when the time cursor or viewport changes.
 - No continuous animation; wind and current are static arrows for the selected hour.
 
@@ -40,7 +43,7 @@ SwiftUI views (Map home, Forecast, Tides, Plan, Charts)
 
 | Store | Contents |
 |---|---|
-| `charts/*.mbtiles` | NCDS raster tiles per downloaded region, with edition date |
+| MapLibre offline store | NOAA chart tiles per downloaded area |
 | `forecast` | CWF text per zone and issuance, parsed periods, advisories |
 | `tides` / `currents` | Station metadata and predictions (hi/lo, max flood/ebb, slack) |
 | `obs` | Buoy observations, last 3 days |
