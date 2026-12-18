@@ -8,6 +8,7 @@ struct MapHomeView: View {
     @Environment(NetworkMonitor.self) private var network
     @Environment(TrackService.self) private var tracker
     @Environment(RouteStore.self) private var routes
+    @Environment(TideStore.self) private var tideStore
     @State private var settings = MapSettings()
     @State private var controller = MapController()
     @State private var showTools = false
@@ -25,6 +26,7 @@ struct MapHomeView: View {
                     VStack(spacing: 6) {
                         if tracker.isTracking || (showsTrack && !tracker.points.isEmpty) { trackChip }
                         if tracker.isTracking, routes.active != nil { progressChip }
+                        if settings.overlays.contains(.tide) { tideChip }
                     }
                 }
 
@@ -99,8 +101,31 @@ struct MapHomeView: View {
         tracker.movingKnots > 0.5 ? tracker.movingKnots : (routes.active?.speedKnots ?? 3)
     }
 
+    /// The time overlays show: the timeline's time when it's on, otherwise now.
+    private var overlayTime: Date { settings.showTimeline ? time.selected : Date() }
+
+    private var tideChip: some View {
+        let station = TideStore.nearestTideStation(to: currentPosition ?? LatLon(ChartMapView.defaultCenter))
+        return Group {
+            if let feet = tideStore.height(at: station.id, overlayTime) {
+                let rising = tideStore.isRising(at: station.id, overlayTime) ?? true
+                Label(String(format: "%.1f ft %@ · %@", feet, rising ? "rising" : "falling", station.name),
+                      systemImage: rising ? "arrow.up.right" : "arrow.down.right")
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(.regularMaterial, in: .capsule)
+            }
+        }
+    }
+
     private var overlays: MapOverlays {
         var o = MapOverlays()
+        if settings.overlays.contains(.current) {
+            o.arrows += TideStore.currentStations.compactMap { cs in
+                guard let c = tideStore.current(at: cs.id, overlayTime), abs(c.knots) >= 0.1 else { return nil }
+                return MapArrow(at: cs.position, toward: c.toward, knots: abs(c.knots) * 6, kind: .current)
+            }
+        }
         guard let route = routes.active else { return o }
         if settings.overlays.contains(.route) {
             o.route = route.points
