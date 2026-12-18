@@ -3,8 +3,10 @@ import Foundation
 /// Map style for the NOAA Chart Display Service (official ENC data drawn with
 /// paper-chart symbols). Tiles are Web Mercator, 256 px PNG, zoom 0–16.
 enum ChartStyle {
+    /// WMTS endpoint, GoogleMapsCompatible tile matrix set (standard z/y/x Web Mercator).
     static let noaaTileURL =
-        "https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/tile/{z}/{y}/{x}"
+        "https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/WMTS/tile/1.0.0/"
+        + "MarineChart_Services_NOAACharts/default/GoogleMapsCompatible/{z}/{y}/{x}.png"
 
     static let json = """
     {
@@ -21,7 +23,7 @@ enum ChartStyle {
         }
       },
       "layers": [
-        { "id": "background", "type": "background", "paint": { "background-color": "#ffffff" } },
+        { "id": "background", "type": "background", "paint": { "background-color": "#dcebf2" } },
         { "id": "noaa-chart", "type": "raster", "source": "noaa" }
       ]
     }
