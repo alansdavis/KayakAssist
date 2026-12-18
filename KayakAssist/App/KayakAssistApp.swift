@@ -8,6 +8,7 @@ struct KayakAssistApp: App {
     @State private var tracker = TrackService()
     @State private var routes = RouteStore()
     @State private var tides = TideStore()
+    @State private var weather = WeatherStore()
     @State private var network: NetworkMonitor
     @State private var charts: ChartAreaStore
 
@@ -28,7 +29,7 @@ struct KayakAssistApp: App {
             TabView {
                 MapHomeView()
                     .tabItem { Label("Map", systemImage: "map") }
-                Text("Forecast")
+                ForecastView()
                     .tabItem { Label("Forecast", systemImage: "wind") }
                 TidesView()
                     .tabItem { Label("Tides", systemImage: "water.waves") }
@@ -42,14 +43,23 @@ struct KayakAssistApp: App {
             .environment(tracker)
             .environment(routes)
             .environment(tides)
+            .environment(weather)
             .environment(network)
             .environment(charts)
             .onAppear { location.start() }
-            .task { if network.isOnline { await tides.syncIfNeeded() } }
+            .task {
+                if network.isOnline {
+                    await weather.syncIfNeeded()
+                    await tides.syncIfNeeded()
+                }
+            }
             .onChange(of: network.isWiFi) { _, onWiFi in
                 if onWiFi {
                     charts.maintain()
-                    Task { await tides.syncIfNeeded() }
+                    Task {
+                        await weather.syncIfNeeded()
+                        await tides.syncIfNeeded()
+                    }
                 }
             }
         }

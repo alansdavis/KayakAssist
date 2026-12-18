@@ -9,6 +9,7 @@ struct MapHomeView: View {
     @Environment(TrackService.self) private var tracker
     @Environment(RouteStore.self) private var routes
     @Environment(TideStore.self) private var tideStore
+    @Environment(WeatherStore.self) private var weather
     @State private var settings = MapSettings()
     @State private var controller = MapController()
     @State private var showTools = false
@@ -27,6 +28,7 @@ struct MapHomeView: View {
                         if tracker.isTracking || (showsTrack && !tracker.points.isEmpty) { trackChip }
                         if tracker.isTracking, routes.active != nil { progressChip }
                         if settings.overlays.contains(.tide) { tideChip }
+                        if settings.overlays.contains(.weather) { weatherChip }
                     }
                 }
 
@@ -118,8 +120,34 @@ struct MapHomeView: View {
         }
     }
 
+    /// Weather summary for your area at the overlay time.
+    private var weatherChip: some View {
+        Group {
+            if let s = weather.summary(near: currentPosition ?? LatLon(ChartMapView.defaultCenter), at: overlayTime) {
+                HStack(spacing: 10) {
+                    if let v = s.visibilityNM {
+                        Label(s.hasFog ? String(format: "Fog %.1f nm", v) : String(format: "Vis %.0f nm", min(v, 10)),
+                              systemImage: s.hasFog ? "cloud.fog.fill" : "eye")
+                    }
+                    if let r = s.rainChance { Label("\(Int(r))%", systemImage: "cloud.rain") }
+                    if let t = s.thunderChance, t >= 10 {
+                        Label("\(Int(t))%", systemImage: "cloud.bolt.fill").foregroundStyle(.purple)
+                    }
+                    if let a = s.airF { Text("Air \(Int(a.rounded()))°") }
+                    if let w = s.waterF { Text("Water \(Int(w.rounded()))°") }
+                }
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .labelStyle(.titleAndIcon)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(.regularMaterial, in: .capsule)
+            }
+        }
+    }
+
     private var overlays: MapOverlays {
         var o = MapOverlays()
+        if settings.overlays.contains(.wind) { o.arrows += weather.windArrows(at: overlayTime) }
+        if settings.overlays.contains(.weather) { o.shades = weather.shades(at: overlayTime) }
         if settings.overlays.contains(.current) {
             o.arrows += TideStore.currentStations.compactMap { cs in
                 guard let c = tideStore.current(at: cs.id, overlayTime), abs(c.knots) >= 0.1 else { return nil }
