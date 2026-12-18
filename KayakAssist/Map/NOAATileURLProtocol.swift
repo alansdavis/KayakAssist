@@ -12,7 +12,7 @@ final class NOAATileURLProtocol: URLProtocol {
     static let tileBase =
         "https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/tile"
 
-    private var task: URLSessionDataTask?
+    private var forwardTask: URLSessionDataTask?
 
     override class func canInit(with request: URLRequest) -> Bool {
         guard let url = request.url else { return false }
@@ -37,7 +37,7 @@ final class NOAATileURLProtocol: URLProtocol {
         var forwarded = URLRequest(url: real, cachePolicy: request.cachePolicy,
                                    timeoutInterval: request.timeoutInterval)
         forwarded.allHTTPHeaderFields = request.allHTTPHeaderFields
-        task = URLSession.shared.dataTask(with: forwarded) { [weak self] data, response, error in
+        forwardTask = URLSession.shared.dataTask(with: forwarded) { [weak self] data, response, error in
             guard let self else { return }
             if let error {
                 self.client?.urlProtocol(self, didFailWithError: error)
@@ -49,8 +49,8 @@ final class NOAATileURLProtocol: URLProtocol {
             if let data { self.client?.urlProtocol(self, didLoad: data) }
             self.client?.urlProtocolDidFinishLoading(self)
         }
-        task?.resume()
+        forwardTask?.resume()
     }
 
-    override func stopLoading() { task?.cancel() }
+    override func stopLoading() { forwardTask?.cancel() }
 }
