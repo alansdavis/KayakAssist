@@ -1,35 +1,24 @@
 # Backlog
 
-Items agreed but not yet built. Newest decisions first.
+## Built (Dec 2026)
+- **Route planner** (Plan tab): tap to add waypoints, select to move or delete; legs with distance
+  and bearing (°T and °M); total, time and finish at your speed; save, show on map, share GPX.
+- **Planned vs. actual vs. predicted**: planned route and "where you should be" in blue, your track
+  in fuchsia, predicted path and "where you'll be" in red; minutes ahead/behind, off-route distance, ETA.
+- **Tracking extras**: saved tracks list with GPX sharing; heading; moving time and moving average.
+- **Tides and currents**: NOAA predictions for midcoast stations, offline; Tides tab; map overlays.
+- **Wind and weather**: NWS hourly grid forecast, offline; wind arrows; Weather = summary badge
+  (visibility/fog, rain, thunder, air and water temperature) plus shaded fog/rain/storm areas;
+  Forecast tab with the NWS coastal waters forecast text.
 
-## Weather overlay (to define)
-Replaces the separate rain and fog overlays with one **Weather** overlay.
-Open questions:
-- Which conditions: rain, fog/visibility, thunderstorms, air temperature, water temperature?
-- How to draw them without clutter: shaded areas, icons per grid cell, or a single summary badge?
-- Source and resolution that work offline (NWS gridded forecast? model data?) and how far ahead.
-- Thresholds that matter for kayaks (e.g. visibility under 1 nm, lightning risk).
-
-## Route planner
-- Tap to add waypoints, drag to move, leg distances and bearings, total distance.
-- Save named routes; export/import GPX.
-- Prerequisite for the comparison items below.
-
-## Planned vs. actual vs. predicted progress
-Overlays that can be on together, all following the timeline.
-Colours (in `RouteColors`): **planned = blue**, **actual track = bright fuchsia**, **predicted = red**.
-- **Route** (planned): the route line, with where you *should* be at the timeline's time
-  given your planned start and speed.
-- **Track** (actual): what you recorded, with where you *were* at the timeline's time. *(built)*
-- **Predicted**: from your current position and average speed (and later, current and wind),
-  where you'll be at the timeline's time and your ETA at each waypoint.
-- A summary line: ahead/behind plan by N minutes, distance off route.
-
-## Tracking follow-ups
-- Track history: a list of saved tracks to view on the chart, rename, delete and export as GPX.
-  (Saving with a name is built; tracks are stored under Tracks/ in the app's files.)
-- Live speed and heading readout; distance to next waypoint.
-- Auto-pause when stopped on shore.
-
-## Timeline drives overlays
-Wind, current, tide and weather overlays read the timeline's time once their data is in.
+## Next
+- **Route editing**: drag waypoints; insert between two; name waypoints; import GPX.
+- **Magnetic variation** from the World Magnetic Model instead of a fixed 15° W.
+- **Predictions with current and wind**: adjust predicted speed and ETA for tidal current and headwind.
+- **Saved track on the chart**: open a saved track to view it, rename it.
+- **Forecast along a route**: wind and weather at each waypoint at its planned time.
+- **Marine forecast parsing**: plain-language summary per period and zone (design has the layout);
+  pick a zone (ANZ150–153); 3-day forecast vs. buoy history.
+- **SOS screen** (designed): position in degrees and minutes, nearest landmark, radio call text.
+- **Trip prep**: one "Get ready" button that refreshes charts, tides, currents and forecast before launch,
+  with the age of each shown.

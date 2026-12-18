@@ -8,19 +8,18 @@ research and paddle, with overlays you can switch on and scrub forward in time.
 
 ## Core features
 
-- **Chart home:** official NOAA charts, current position, course over ground, speed.
+- **Chart home:** official NOAA charts, your position, course and speed; long-press for map tools.
 - **Overlays:** wind, current, tide, weather, planned route, track, predicted progress and course,
-  each toggled on its own from the long-press tool grid. See docs/BACKLOG.md for what's next.
-- **Time scrubber:** step through predicted conditions hour by hour; every overlay follows.
-- **Measure:** distance and bearing between any two points.
-- **Routes:** tap to drop waypoints, with leg distances, total distance and ETA at your paddling speed.
-- **Live tracking:** records your track with a save interval from 10 s to 60 min (30 s default);
-  shows distance, time and average speed; the timeline marks where you were at any time today.
-- **Marine forecast:** NWS Coastal Waters Forecast by zone, as a plain-language summary
-  plus the original text, with a 3-day history of forecast vs. buoy measurements.
-- **Tides & currents:** NOAA station predictions, slack water times.
-- **Chart management:** pick areas on the chart to download for offline use; weekly updates on Wi-Fi;
-  interrupted downloads resume; offline, zooming past the download enlarges the closest tiles.
+  each toggled on its own; they follow the timeline.
+- **Timeline:** scrub through today and ahead; track playback; where you should be / will be.
+- **Routes:** tap to build; legs with distance and bearing (true and magnetic); ETA; GPX export.
+- **Tracking:** 10 s – 60 min save interval (30 s default); moving time and speed; saved tracks; GPX.
+- **Tides & currents:** NOAA predictions for midcoast stations, downloaded once and kept offline.
+- **Forecast:** NWS hourly wind and weather on a grid (shaded fog/rain/storm areas, summary badge)
+  and the NWS coastal waters forecast text.
+- **Charts:** pick areas to download for offline use; weekly updates on Wi-Fi.
+
+See docs/BACKLOG.md for what's next.
 
 ## Ground rules
 
@@ -33,11 +32,11 @@ research and paddle, with overlays you can switch on and scrub forward in time.
 | Data | Source | Offline form |
 |---|---|---|
 | Charts | NOAA Chart Display Service (NCDS) | MBTiles per region, updated weekly |
-| Marine forecast | NWS Coastal Waters Forecast (CWF), zones ANZ150–153 | Text + parsed periods, cached at sync |
+| Marine forecast | NWS Coastal Waters Forecast (CWF), Gray ME office | Latest text, cached at sync |
 | Tides | NOAA CO-OPS tide predictions | Predictions stored a year ahead |
-| Currents | NOAA CO-OPS current predictions | Predictions stored a year ahead |
-| Wind / waves grid | NOAA / open model data (TBD) | Gridded forecast cached at sync |
-| Observations | NDBC buoys (e.g. 44007) | Last 3 days cached at sync |
+| Currents | NOAA CO-OPS current predictions | Max/slack predictions six months ahead |
+| Wind / weather grid | NWS gridpoint forecast (api.weather.gov) | Hourly values for a 6×5 grid, refreshed hourly |
+| Water temperature | NOAA CO-OPS, Rockland | Latest reading |
 
 ## Project layout
 
