@@ -7,7 +7,7 @@
 # 3. Run xcodegen, then build. First launch loads the charts with no download.
 set -e
 
-BUNDLE_ID="com.example.KayakAssist"
+BUNDLE_ID="com.alansdavis.KayakAssist"
 DEST="KayakAssist/Resources/Charts/preloaded-charts.db"
 DEVICES="$HOME/Library/Developer/CoreSimulator/Devices"
 
