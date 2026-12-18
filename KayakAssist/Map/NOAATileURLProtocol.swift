@@ -29,16 +29,44 @@ final class NOAATileURLProtocol: URLProtocol {
         return URL(string: "\(tileBase)/\(z - 2)/\(y)/\(x)")
     }
 
+    /// A gentle session for NOAA: at most two requests at a time, and an honest
+    /// User-Agent, so bulk offline downloads don't get refused.
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.httpMaximumConnectionsPerHost = 2
+        config.httpAdditionalHeaders = ["User-Agent": "KayakAssist/0.1 (iOS; personal offline chart cache)"]
+        config.timeoutIntervalForRequest = 30
+        return URLSession(configuration: config)
+    }()
+
+    /// Status codes that mean "slow down": retried after a pause.
+    private static let retryable: Set<Int> = [403, 429, 502, 503, 504]
+    private static let maxAttempts = 4
+    private var stopped = false
+
     override func startLoading() {
         guard let url = request.url, let real = Self.realURL(for: url) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
         }
-        var forwarded = URLRequest(url: real, cachePolicy: request.cachePolicy,
+        fetch(real, attempt: 1)
+    }
+
+    private func fetch(_ url: URL, attempt: Int) {
+        guard !stopped else { return }
+        let forwarded = URLRequest(url: url, cachePolicy: request.cachePolicy,
                                    timeoutInterval: request.timeoutInterval)
-        forwarded.allHTTPHeaderFields = request.allHTTPHeaderFields
-        forwardTask = URLSession.shared.dataTask(with: forwarded) { [weak self] data, response, error in
-            guard let self else { return }
+        forwardTask = Self.session.dataTask(with: forwarded) { [weak self] data, response, error in
+            guard let self, !self.stopped else { return }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if error == nil, Self.retryable.contains(status), attempt < Self.maxAttempts {
+                // Back off 2 s, 4 s, 8 s before trying again.
+                let delay = pow(2.0, Double(attempt))
+                DispatchQueue.global().asyncAfter(deadline: .now() + delay) {
+                    self.fetch(url, attempt: attempt + 1)
+                }
+                return
+            }
             if let error {
                 self.client?.urlProtocol(self, didFailWithError: error)
                 return
@@ -52,5 +80,8 @@ final class NOAATileURLProtocol: URLProtocol {
         forwardTask?.resume()
     }
 
-    override func stopLoading() { forwardTask?.cancel() }
+    override func stopLoading() {
+        stopped = true
+        forwardTask?.cancel()
+    }
 }

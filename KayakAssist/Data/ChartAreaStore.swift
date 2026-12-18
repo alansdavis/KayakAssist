@@ -50,6 +50,9 @@ final class ChartAreaStore {
     private let network: NetworkMonitor
     /// Packs downloading or updating in this session, so finishing them stamps "updated".
     private var active: Set<ObjectIdentifier> = []
+    /// Areas whose tiles were marked stale and are waiting their turn to re-download.
+    private var queuedUpdates: Set<ObjectIdentifier> = []
+    private var invalidating: Set<ObjectIdentifier> = []
     private var packsObservation: NSKeyValueObservation?
     private var observers: [NSObjectProtocol] = []
 
@@ -65,7 +68,11 @@ final class ChartAreaStore {
         })
         observers.append(center.addObserver(forName: .MLNOfflinePackError, object: nil, queue: .main) { [weak self] note in
             let error = note.userInfo?[MLNOfflinePackUserInfoKey.error] as? NSError
-            self?.lastError = error?.localizedDescription
+            if let error, error.localizedDescription.contains("403") || error.localizedDescription.contains("429") {
+                self?.lastError = "NOAA's server asked us to slow down. Downloads pause briefly and retry on their own."
+            } else {
+                self?.lastError = error?.localizedDescription
+            }
         })
     }
 
@@ -82,9 +89,9 @@ final class ChartAreaStore {
         MLNOfflineStorage.shared.addPack(for: region, withContext: context) { [weak self] pack, error in
             DispatchQueue.main.async {
                 if let error { self?.lastError = error.localizedDescription; return }
-                guard let pack else { return }
-                self?.active.insert(ObjectIdentifier(pack))
-                pack.resume()
+                guard pack != nil else { return }
+                // Starts when nothing else is downloading (one area at a time).
+                self?.maintain()
             }
         }
     }
@@ -98,26 +105,36 @@ final class ChartAreaStore {
 
     /// Re-checks every tile with NOAA and downloads the ones that changed.
     func update(_ area: Area) {
-        active.insert(area.id)
+        guard !invalidating.contains(area.id) else { return }
+        invalidating.insert(area.id)
         MLNOfflineStorage.shared.invalidatePack(area.pack) { [weak self] error in
             DispatchQueue.main.async {
+                self?.invalidating.remove(area.id)
                 if let error { self?.lastError = error.localizedDescription; return }
-                area.pack.resume()
+                self?.queuedUpdates.insert(area.id)
+                self?.maintain()
             }
         }
     }
 
-    /// Run on launch and whenever the connection changes: resume unfinished
-    /// downloads and, if allowed, update areas older than a week. Wi-Fi only.
+    /// Run on launch, when the connection changes and when a download finishes.
+    /// Downloads one area at a time, on Wi-Fi only: first unfinished or queued
+    /// areas, then (if allowed) areas older than a week.
     func maintain() {
         guard network.isWiFi else { return }
-        for area in areas {
-            if !area.isComplete, area.state == .inactive {
-                active.insert(area.id)
-                area.pack.resume()
-            } else if autoUpdateOnWiFi, area.needsUpdate, !active.contains(area.id) {
-                update(area)
-            }
+        // Something already running (or just told to start)? Wait for it to finish.
+        if areas.contains(where: { $0.isDownloading || (active.contains($0.id) && !$0.isComplete) }) { return }
+
+        if let next = areas.first(where: { queuedUpdates.contains($0.id) || (!$0.isComplete && $0.state == .inactive) }) {
+            queuedUpdates.remove(next.id)
+            active.insert(next.id)
+            next.pack.resume()
+            return
+        }
+        if autoUpdateOnWiFi, let stale = areas.first(where: {
+            $0.needsUpdate && !active.contains($0.id) && !invalidating.contains($0.id)
+        }) {
+            update(stale)
         }
     }
 
@@ -168,10 +185,10 @@ final class ChartAreaStore {
             if let data = try? JSONEncoder().encode(areas[index].info) {
                 pack.setContext(data) { _ in }
             }
-        } else if pack.state == .inactive, network.isWiFi {
-            // Interrupted earlier (app closed, signal lost): carry on.
-            active.insert(id)
-            pack.resume()
+            maintain()
+        } else if pack.state == .inactive {
+            // Interrupted (app closed, signal lost) or waiting its turn.
+            maintain()
         }
     }
 
