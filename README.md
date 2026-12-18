@@ -66,8 +66,9 @@ open KayakAssist.xcodeproj
 The simulator's built-in locations (City Run, Freeway Drive) are in California, off the Maine charts.
 Use the test paddle instead: in Xcode, **Debug → Simulate Location → Add GPX File to Workspace…**, pick
 `TestData/HogIslandLoop.gpx`, then choose it from the same menu while the app runs. It leaves
-Muscongus Harbor, circles Hog Island clockwise at about 3 knots with breaks at the Crotch Islands
-and the south tip campground, and returns.
+Muscongus Harbor, circles Hog Island clockwise at about 3 knots with breaks at the Audubon Camp beach,
+the Crotch Islands and the south tip campground, and returns. To change it, edit the waypoints in
+`scripts/make-test-paddle.py` and run `python3 scripts/make-test-paddle.py`.
 
 ## Preloading charts
 
