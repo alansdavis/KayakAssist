@@ -1,34 +1,85 @@
 import SwiftUI
 
-/// Chart manager, first version: download the midcoast charts for offline use.
+/// Chart manager: downloaded areas, their progress and age, updates, and new areas.
 struct ChartsView: View {
-    @State private var downloader = ChartDownloader()
+    @Environment(ChartAreaStore.self) private var store
+    @Environment(NetworkMonitor.self) private var network
+    @State private var showNewArea = false
 
     var body: some View {
+        @Bindable var store = store
         NavigationStack {
             List {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(ChartDownloader.midcoast.name).font(.headline)
-                        if downloader.isDownloading || downloader.completed > 0 {
-                            ProgressView(value: downloader.fraction)
-                            Text("\(downloader.completed) of \(downloader.expected) tiles")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        if let error = downloader.error {
-                            Text(error).font(.caption).foregroundStyle(.red)
-                        }
-                        Button(downloader.isDownloading ? "Downloading…" : "Download for offline use") {
-                            downloader.download()
-                        }
-                        .disabled(downloader.isDownloading)
+                if store.areas.isEmpty {
+                    Section {
+                        Text("No charts saved yet. Add an area to use the chart with no signal.")
+                            .foregroundStyle(.secondary)
+                        Button("Add an area") { showNewArea = true }
                     }
-                    .padding(.vertical, 4)
+                } else {
+                    Section("On this phone") {
+                        ForEach(store.areas) { area in
+                            AreaRow(area: area) { store.update(area) }
+                                .swipeActions {
+                                    Button("Delete", role: .destructive) { store.delete(area) }
+                                }
+                        }
+                    }
+                }
+
+                Section {
+                    Toggle("Update weekly on Wi-Fi", isOn: $store.autoUpdateOnWiFi)
                 } footer: {
-                    Text("Official NOAA charts from the NOAA Chart Display Service. Download on Wi-Fi.")
+                    Text("NOAA updates its charts weekly. Unfinished downloads also carry on automatically on Wi-Fi.")
+                }
+
+                if let error = store.lastError {
+                    Section { Text(error).font(.footnote).foregroundStyle(.red) }
                 }
             }
             .navigationTitle("Charts")
+            .toolbar {
+                Button { showNewArea = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("New chart area")
+            }
+            .sheet(isPresented: $showNewArea) { NewAreaView() }
         }
+    }
+}
+
+private struct AreaRow: View {
+    let area: ChartAreaStore.Area
+    let onUpdate: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(area.info.name).font(.headline)
+                Spacer()
+                if area.needsUpdate {
+                    Button("Update", action: onUpdate)
+                        .font(.footnote.weight(.semibold))
+                        .buttonStyle(.bordered)
+                        .tint(.orange)
+                }
+            }
+            if area.isComplete {
+                HStack(spacing: 4) {
+                    Text(ByteCountFormatter.string(fromByteCount: Int64(area.bytes), countStyle: .file))
+                    if let updated = area.info.updated {
+                        Text("· updated")
+                        Text(updated, format: .relative(presentation: .named))
+                    }
+                }
+                .font(.footnote).foregroundStyle(.secondary)
+            } else {
+                ProgressView(value: area.fraction)
+                Text(area.isDownloading
+                     ? "\(area.completed.formatted()) of \(area.expected.formatted()) tiles"
+                     : "Paused. Continues on Wi-Fi.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
     }
 }

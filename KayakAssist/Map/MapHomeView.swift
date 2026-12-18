@@ -5,13 +5,15 @@ import SwiftUI
 struct MapHomeView: View {
     @Environment(TimeCursor.self) private var time
     @Environment(LocationService.self) private var location
+    @Environment(NetworkMonitor.self) private var network
     @State private var settings = MapSettings()
     @State private var controller = MapController()
     @State private var showTools = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            ChartMapView(controller: controller, detail: settings.detail) { showTools = true }
+            ChartMapView(controller: controller, detail: settings.detail, online: network.isOnline,
+                         onLongPress: { showTools = true })
                 .ignoresSafeArea(edges: .top)
 
             VStack(spacing: 10) {

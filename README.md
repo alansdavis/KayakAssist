@@ -17,7 +17,8 @@ research and paddle, with overlays you can switch on and scrub forward in time.
 - **Marine forecast:** NWS Coastal Waters Forecast by zone, as a plain-language summary
   plus the original text, with a 3-day history of forecast vs. buoy measurements.
 - **Tides & currents:** NOAA station predictions, slack water times.
-- **Chart management:** download areas for offline use and keep them updated weekly.
+- **Chart management:** pick areas on the chart to download for offline use; weekly updates on Wi-Fi;
+  interrupted downloads resume; offline, zooming past the download enlarges the closest tiles.
 
 ## Ground rules
 

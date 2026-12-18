@@ -8,11 +8,19 @@ import MapLibre
 struct ChartMapView: UIViewRepresentable {
     var controller: MapController
     var detail: ChartDetail = .standard
+    /// Offline, the chart stops asking for tiles past the downloaded zoom and enlarges those instead.
+    var online: Bool = true
+    var showsUserLocation = true
     var onLongPress: () -> Void = {}
+    var onRegionChange: ((MLNCoordinateBounds, Double) -> Void)? = nil
     var center = CLLocationCoordinate2D(latitude: 43.97, longitude: -69.34) // Muscongus Bay
     var zoom = 12.0
 
-    func makeCoordinator() -> Coordinator { Coordinator(detail: detail, onLongPress: onLongPress) }
+    private var tileMaxZoom: Double { online ? 18 : ChartAreaStore.maxZoom }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(detail: detail, maxZoom: tileMaxZoom, onLongPress: onLongPress, onRegionChange: onRegionChange)
+    }
 
     func makeUIView(context: Context) -> MLNMapView {
         let styleURL = try? ChartStyle.localURL()
@@ -28,7 +36,7 @@ struct ChartMapView: UIViewRepresentable {
         map.isRotateEnabled = false
         map.isPitchEnabled = false
 
-        map.showsUserLocation = true
+        map.showsUserLocation = showsUserLocation
         map.showsScale = true
         map.logoView.isHidden = true
         map.attributionButton.isHidden = false
@@ -48,24 +56,36 @@ struct ChartMapView: UIViewRepresentable {
     func updateUIView(_ map: MLNMapView, context: Context) {
         let coordinator = context.coordinator
         coordinator.onLongPress = onLongPress
+        coordinator.onRegionChange = onRegionChange
         controller.mapView = map
-        if coordinator.detail != detail {
+        if coordinator.detail != detail || coordinator.maxZoom != tileMaxZoom {
             coordinator.detail = detail
-            if let style = map.style { ChartStyle.apply(detail, to: style) }
+            coordinator.maxZoom = tileMaxZoom
+            if let style = map.style { ChartStyle.apply(detail, maxZoom: tileMaxZoom, to: style) }
         }
     }
 
     final class Coordinator: NSObject, MLNMapViewDelegate {
         var detail: ChartDetail
+        var maxZoom: Double
         var onLongPress: () -> Void
+        var onRegionChange: ((MLNCoordinateBounds, Double) -> Void)?
 
-        init(detail: ChartDetail, onLongPress: @escaping () -> Void) {
+        init(detail: ChartDetail, maxZoom: Double, onLongPress: @escaping () -> Void,
+             onRegionChange: ((MLNCoordinateBounds, Double) -> Void)?) {
             self.detail = detail
+            self.maxZoom = maxZoom
             self.onLongPress = onLongPress
+            self.onRegionChange = onRegionChange
         }
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
-            ChartStyle.apply(detail, to: style)
+            ChartStyle.apply(detail, maxZoom: maxZoom, to: style)
+            onRegionChange?(mapView.visibleCoordinateBounds, mapView.zoomLevel)
+        }
+
+        func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+            onRegionChange?(mapView.visibleCoordinateBounds, mapView.zoomLevel)
         }
 
         @objc func longPressed(_ gesture: UILongPressGestureRecognizer) {

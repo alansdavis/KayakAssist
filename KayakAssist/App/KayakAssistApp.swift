@@ -5,12 +5,19 @@ import MapLibre
 struct KayakAssistApp: App {
     @State private var timeCursor = TimeCursor()
     @State private var location = LocationService()
+    @State private var network: NetworkMonitor
+    @State private var charts: ChartAreaStore
 
     init() {
-        // Route NOAA chart requests through the zoom-fixing protocol before any map loads.
+        // Route NOAA chart requests through the zoom-fixing protocol before any map
+        // or offline download starts.
         let config = URLSessionConfiguration.default
         config.protocolClasses = [NOAATileURLProtocol.self] + (config.protocolClasses ?? [])
         MLNNetworkConfiguration.sharedManager.sessionConfiguration = config
+
+        let network = NetworkMonitor()
+        _network = State(initialValue: network)
+        _charts = State(initialValue: ChartAreaStore(network: network))
     }
 
     var body: some Scene {
@@ -29,7 +36,10 @@ struct KayakAssistApp: App {
             }
             .environment(timeCursor)
             .environment(location)
+            .environment(network)
+            .environment(charts)
             .onAppear { location.start() }
+            .onChange(of: network.isWiFi) { _, onWiFi in if onWiFi { charts.maintain() } }
         }
     }
 }

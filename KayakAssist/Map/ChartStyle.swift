@@ -43,7 +43,9 @@ enum ChartStyle {
 
     /// Replaces the chart source so NOAA tiles are drawn at the size that gives
     /// the chosen detail. The chart layer goes right above the background.
-    static func apply(_ detail: ChartDetail, to style: MLNStyle) {
+    /// Offline, `maxZoom` is capped at the downloaded zoom so closer views enlarge
+    /// those tiles instead of showing blank squares.
+    static func apply(_ detail: ChartDetail, maxZoom: Double = 18, to style: MLNStyle) {
         if let layer = style.layer(withIdentifier: "noaa-chart") { style.removeLayer(layer) }
         if let old = style.source(withIdentifier: "noaa") { style.removeSource(old) }
         let source = MLNRasterTileSource(
@@ -52,7 +54,7 @@ enum ChartStyle {
             options: [
                 .tileSize: NSNumber(value: detail.tileSize),
                 .minimumZoomLevel: NSNumber(value: 2),
-                .maximumZoomLevel: NSNumber(value: 18),
+                .maximumZoomLevel: NSNumber(value: maxZoom),
             ]
         )
         style.addSource(source)
