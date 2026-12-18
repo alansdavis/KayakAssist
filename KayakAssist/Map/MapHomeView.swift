@@ -4,6 +4,7 @@ import SwiftUI
 /// (timeline, zoom buttons, overlays). The timeline footer can be hidden there.
 struct MapHomeView: View {
     @Environment(TimeCursor.self) private var time
+    @Environment(LocationService.self) private var location
     @State private var settings = MapSettings()
     @State private var controller = MapController()
     @State private var showTools = false
@@ -43,11 +44,14 @@ struct MapHomeView: View {
 
     private var zoomButtons: some View {
         VStack(spacing: 0) {
-            mapButton("plus", label: "Zoom in") { controller.zoom(by: 1) }
+            mapButton("plus", label: "Zoom in") { controller.zoom(by: 0.5) }
             Divider().frame(width: 44)
-            mapButton("minus", label: "Zoom out") { controller.zoom(by: -1) }
+            mapButton("minus", label: "Zoom out") { controller.zoom(by: -0.5) }
             Divider().frame(width: 44)
-            mapButton("location.fill", label: "Center on my position") { controller.recenterOnUser() }
+            mapButton("location.fill", label: "Center on my position") {
+                location.start()
+                controller.locate(fallback: location.location)
+            }
         }
         .background(.regularMaterial, in: .rect(cornerRadius: 12))
     }
