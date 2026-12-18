@@ -70,6 +70,10 @@ Muscongus Harbor, circles Hog Island clockwise at about 3 knots with breaks at t
 the Crotch Islands and the south tip campground, and returns. To change it, edit the waypoints in
 `scripts/make-test-paddle.py` and run `python3 scripts/make-test-paddle.py`.
 
+Xcode plays GPX in real time (the full loop takes ~2¼ hours), so there are fast copies too:
+`HogIslandLoop-10x.gpx` (~14 min) and `HogIslandLoop-60x.gpx` (~2½ min). With these, set the
+track's save interval to 10 sec so the track still gets enough points.
+
 ## Preloading charts
 
 To ship the app with charts already on it (no first-time download):

@@ -4,6 +4,9 @@
 Waypoints are traced from NOAA chart tiles and given as zoom-14 tile coordinates
 (fractional x, y), so they're easy to check against the chart. Edit WAYPOINTS and run:
     python3 scripts/make-test-paddle.py
+
+Xcode plays GPX files in real time, so it also writes sped-up copies
+(HogIslandLoop-10x.gpx, HogIslandLoop-60x.gpx) for quick tests.
 """
 import datetime
 import math
@@ -53,8 +56,8 @@ def metres(a, b):
     return 2 * r * math.asin(math.sqrt(h))
 
 
-def main():
-    speed = SPEED_KNOTS * 1852 / 3600
+def build(speedup=1):
+    speed = SPEED_KNOTS * 1852 / 3600 * speedup
     points = [(to_latlon(x, y), label, stop) for x, y, label, stop in WAYPOINTS]
     t = START_UTC
     total = 0.0
@@ -69,28 +72,31 @@ def main():
         a, b = points[i - 1][0], points[i][0]
         d = metres(a, b)
         total += d
-        steps = max(1, int(d / (speed * POINT_EVERY_S)))
+        steps = max(1, int(d / (speed * POINT_EVERY_S)))  # a point every ~30 s of playback
         for k in range(1, steps + 1):
             f = k / steps
             t += datetime.timedelta(seconds=d / steps / speed)
             add((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f), t, points[i][1] if k == steps else None)
-        for _ in range(points[i][2]):  # sit still for the break, one fix a minute
-            t += datetime.timedelta(minutes=1)
+        for _ in range(points[i][2]):  # sit still for the break, one fix a minute (scaled)
+            t += datetime.timedelta(minutes=1) / speedup
             add(b, t)
 
     stops = ", ".join(f"{label.replace(' (break)', '')} ({m} min)" for _, _, label, m in WAYPOINTS if m)
     header = [
         '<?xml version="1.0"?>',
         '<gpx version="1.1" creator="KayakAssist">',
-        f"  <!-- Test paddle: Muscongus Harbor, clockwise around Hog Island and back.",
+        f"  <!-- Test paddle: Muscongus Harbor, clockwise around Hog Island and back."
+        + (f" PLAYS {speedup}x FASTER than real time." if speedup > 1 else ""),
         f"       Breaks: {stops}.",
-        f"       ~{total / 1852:.1f} nm at {SPEED_KNOTS:g} kt, {(t - START_UTC).seconds // 60} min in all.",
+        f"       ~{total / 1852:.1f} nm at {SPEED_KNOTS:g} kt; plays in {(t - START_UTC).total_seconds() / 60:.1f} min.",
         "       Traced from NOAA chart tiles; approximate, for simulator testing only. -->",
     ]
-    with open("TestData/HogIslandLoop.gpx", "w") as f:
+    name = "TestData/HogIslandLoop.gpx" if speedup == 1 else f"TestData/HogIslandLoop-{speedup}x.gpx"
+    with open(name, "w") as f:
         f.write("\n".join(header + rows + ["</gpx>"]) + "\n")
-    print(f"{total / 1852:.2f} nm, {len(rows)} points, {(t - START_UTC).seconds // 60} min")
+    print(f"{name}: {total / 1852:.2f} nm, {len(rows)} points, plays in {(t - START_UTC).total_seconds() / 60:.1f} min")
 
 
 if __name__ == "__main__":
-    main()
+    for speedup in (1, 10, 60):
+        build(speedup)

@@ -2,7 +2,7 @@
 <gpx version="1.1" creator="KayakAssist">
   <!-- Test paddle: Muscongus Harbor, clockwise around Hog Island and back.
        Breaks: Audubon Camp beach (15 min), Crotch Islands (15 min), South tip campground (20 min).
-       ~4.3 nm at 3 kt, 136 min in all.
+       ~4.3 nm at 3 kt; plays in 136.1 min.
        Traced from NOAA chart tiles; approximate, for simulator testing only. -->
   <wpt lat="43.967675" lon="-69.443042"><name>Muscongus Harbor (start)</name><time>2026-07-11T13:00:00Z</time></wpt>
   <wpt lat="43.967675" lon="-69.442383"><time>2026-07-11T13:00:34Z</time></wpt>

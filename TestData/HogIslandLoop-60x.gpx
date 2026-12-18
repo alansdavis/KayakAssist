@@ -1,0 +1,77 @@
+<?xml version="1.0"?>
+<gpx version="1.1" creator="KayakAssist">
+  <!-- Test paddle: Muscongus Harbor, clockwise around Hog Island and back. PLAYS 60x FASTER than real time.
+       Breaks: Audubon Camp beach (15 min), Crotch Islands (15 min), South tip campground (20 min).
+       ~4.3 nm at 3 kt; plays in 2.3 min.
+       Traced from NOAA chart tiles; approximate, for simulator testing only. -->
+  <wpt lat="43.967675" lon="-69.443042"><name>Muscongus Harbor (start)</name><time>2026-07-11T13:00:00Z</time></wpt>
+  <wpt lat="43.967675" lon="-69.438428"><time>2026-07-11T13:00:03Z</time></wpt>
+  <wpt lat="43.972261" lon="-69.434692"><name>Muscongus Sound</name><time>2026-07-11T13:00:10Z</time></wpt>
+  <wpt lat="43.976214" lon="-69.433594"><time>2026-07-11T13:00:15Z</time></wpt>
+  <wpt lat="43.980167" lon="-69.428101"><name>Hockomock Channel</name><time>2026-07-11T13:00:21Z</time></wpt>
+  <wpt lat="43.979218" lon="-69.421509"><name>North tip of Hog Island</name><time>2026-07-11T13:00:27Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><name>Audubon Camp beach (break)</name><time>2026-07-11T13:00:31Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:32Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:33Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:34Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:35Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:36Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:37Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:38Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:39Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:40Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:41Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:42Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:43Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:44Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:45Z</time></wpt>
+  <wpt lat="43.977637" lon="-69.417334"><time>2026-07-11T13:00:46Z</time></wpt>
+  <wpt lat="43.976688" lon="-69.414917"><time>2026-07-11T13:00:49Z</time></wpt>
+  <wpt lat="43.974633" lon="-69.415576"><name>East side of Hog Island</name><time>2026-07-11T13:00:51Z</time></wpt>
+  <wpt lat="43.971470" lon="-69.416016"><time>2026-07-11T13:00:55Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><name>Crotch Islands (break)</name><time>2026-07-11T13:00:59Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:00Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:01Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:02Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:03Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:04Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:05Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:06Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:07Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:08Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:09Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:10Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:11Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:12Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:13Z</time></wpt>
+  <wpt lat="43.969256" lon="-69.413159"><time>2026-07-11T13:01:14Z</time></wpt>
+  <wpt lat="43.965145" lon="-69.417114"><time>2026-07-11T13:01:20Z</time></wpt>
+  <wpt lat="43.961507" lon="-69.420410"><time>2026-07-11T13:01:25Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><name>South tip campground (break)</name><time>2026-07-11T13:01:30Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:31Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:32Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:33Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:34Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:35Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:36Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:37Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:38Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:39Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:40Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:41Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:42Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:43Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:44Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:45Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:46Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:47Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:48Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:49Z</time></wpt>
+  <wpt lat="43.958344" lon="-69.424805"><time>2026-07-11T13:01:50Z</time></wpt>
+  <wpt lat="43.955971" lon="-69.429199"><name>Hog Island Bar</name><time>2026-07-11T13:01:55Z</time></wpt>
+  <wpt lat="43.956446" lon="-69.433154"><time>2026-07-11T13:01:58Z</time></wpt>
+  <wpt lat="43.961191" lon="-69.434692"><name>Muscongus Sound</name><time>2026-07-11T13:02:04Z</time></wpt>
+  <wpt lat="43.965145" lon="-69.436890"><time>2026-07-11T13:02:09Z</time></wpt>
+  <wpt lat="43.967200" lon="-69.441943"><time>2026-07-11T13:02:14Z</time></wpt>
+  <wpt lat="43.967675" lon="-69.443042"><name>Muscongus Harbor (finish)</name><time>2026-07-11T13:02:16Z</time></wpt>
+</gpx>
