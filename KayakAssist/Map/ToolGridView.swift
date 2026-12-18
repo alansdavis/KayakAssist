@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// Home-screen-style grid opened by a long press on the map.
-/// Each tile turns a map element on or off; lit tiles are on.
+/// Home-screen-style grid opened by a long press on the map, shown as a sheet:
+/// swipe down or tap Done to close. Each tile turns a map element on or off; lit tiles are on.
 struct ToolGridView: View {
     @Bindable var settings: MapSettings
     @Bindable var tracker: TrackService
     var onClose: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var appeared = false
     @State private var showSave = false
     @State private var showNewTrack = false
     @State private var trackName = ""
@@ -16,59 +14,49 @@ struct ToolGridView: View {
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 18), count: 4)
 
     var body: some View {
-        ZStack {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .ignoresSafeArea()
-                .onTapGesture(perform: onClose)
-                .accessibilityLabel("Close tools")
-                .accessibilityAddTraits(.isButton)
-
-            ScrollView {
-            VStack(spacing: 24) {
+        VStack(spacing: 0) {
+            HStack {
                 Text("Map tools").font(.title2.bold())
-
-                LazyVGrid(columns: columns, spacing: 22) {
-                    tile("Timeline", symbol: "clock", isOn: settings.showTimeline) {
-                        settings.showTimeline.toggle()
-                    }
-                    tile("Zoom", symbol: "plus.magnifyingglass", isOn: settings.showZoomButtons) {
-                        settings.showZoomButtons.toggle()
-                    }
-                    ForEach(Overlay.allCases) { overlay in
-                        tile(overlay.title, symbol: overlay.symbol, isOn: settings.overlays.contains(overlay)) {
-                            settings.toggle(overlay)
-                        }
-                    }
-                }
-                .padding(.horizontal, 24)
-
-                trackingSection
-                    .padding(.horizontal, 24)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Chart detail").font(.headline)
-                    Picker("Chart detail", selection: $settings.detail) {
-                        ForEach(ChartDetail.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    Text(detailHint).font(.footnote).foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 24)
-
+                Spacer()
                 Button("Done", action: onClose)
                     .font(.headline)
                     .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
             }
-            .padding(.vertical, 24)
+            .padding(.horizontal, 24)
+            .padding(.top, 20)
+            .padding(.bottom, 12)
+
+            ScrollView {
+                VStack(spacing: 24) {
+                    LazyVGrid(columns: columns, spacing: 22) {
+                        tile("Timeline", symbol: "clock", isOn: settings.showTimeline) {
+                            settings.showTimeline.toggle()
+                        }
+                        tile("Zoom", symbol: "plus.magnifyingglass", isOn: settings.showZoomButtons) {
+                            settings.showZoomButtons.toggle()
+                        }
+                        ForEach(Overlay.allCases) { overlay in
+                            tile(overlay.title, symbol: overlay.symbol, isOn: settings.overlays.contains(overlay)) {
+                                settings.toggle(overlay)
+                            }
+                        }
+                    }
+
+                    trackingSection
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Chart detail").font(.headline)
+                        Picker("Chart detail", selection: $settings.detail) {
+                            ForEach(ChartDetail.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        Text(detailHint).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 40)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .scaleEffect(appeared || reduceMotion ? 1 : 0.85)
-            .opacity(appeared ? 1 : 0)
-        }
-        .onAppear {
-            withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75)) { appeared = true }
         }
     }
 

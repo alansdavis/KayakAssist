@@ -40,14 +40,14 @@ struct MapHomeView: View {
             .padding(.bottom, 8)
             .animation(.snappy, value: settings.showTimeline)
             .animation(.snappy, value: settings.showZoomButtons)
-
-            if showTools {
-                ToolGridView(settings: settings, tracker: tracker) { showTools = false }
-                    .transition(.opacity)
-                    .zIndex(1)
-            }
         }
-        .animation(.easeOut(duration: 0.2), value: showTools)
+        .sheet(isPresented: $showTools) {
+            ToolGridView(settings: settings, tracker: tracker) { showTools = false }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(.regularMaterial)
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        }
         .sensoryFeedback(.impact(weight: .medium), trigger: showTools) { _, open in open }
     }
 
