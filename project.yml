@@ -14,6 +14,9 @@ targets:
     sources: [KayakAssist]
     dependencies:
       - package: MapLibre
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: KayakAssist/Resources/Info.plist
       properties:

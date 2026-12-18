@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
+  <!-- KayakAssist app icon: "Your track" family. Fuchsia track #FF00CC ending in a blue #1D4ED8
+       position dot, on a NOAA-chart background. iOS rounds the corners itself. -->
+  <rect width="100" height="100" fill="#FFFFFF"/>
+  <path d="M0 50 C16 48 30 60 32 78 C34 92 26 100 26 100 H0 Z" fill="#B9DDF2"/>
+  <path d="M0 60 C14 58 24 66 26 80 C28 92 20 100 20 100 H0 Z" fill="#F5E6B3" stroke="#5B4B22" stroke-width="1.4"/>
+  <path d="M54 0 H100 V44 C86 48 70 42 62 30 C56 20 50 8 54 0 Z" fill="#B9DDF2"/>
+  <path d="M62 0 H100 V30 C90 34 80 30 74 22 C68 14 62 6 62 0 Z" fill="#F5E6B3" stroke="#5B4B22" stroke-width="1.4"/>
+  <g font-family="Georgia, 'DejaVu Serif', serif" font-style="italic" font-size="7.5" fill="#1F2D36">
+    <text x="38" y="24">18</text><text x="84" y="76">31</text><text x="50" y="94">24</text>
+  </g>
+  <path d="M16 88 C38 82 30 62 46 54 C62 46 56 34 66 30 C70 38 72 44 72 52" fill="none" stroke="#FF00CC" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="72" cy="52" r="8.5" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="3.5"/>
+</svg>
