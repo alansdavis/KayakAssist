@@ -1,0 +1,63 @@
+# KayakAssist
+
+An iPhone app for sea kayak navigation on the Maine coast, starting with the midcoast
+(Muscongus Bay, Penobscot Bay, Boothbay, Port Clyde).
+
+The map is the home screen. You open to an official NOAA chart at your position. From there you plan,
+research and paddle, with overlays you can switch on and scrub forward in time.
+
+## Core features
+
+- **Chart home:** official NOAA charts, current position, course over ground, speed.
+- **Overlays:** wind, tidal current, tide height, route and course, each toggled on its own.
+- **Time scrubber:** step through predicted conditions hour by hour; every overlay follows.
+- **Measure:** distance and bearing between any two points.
+- **Routes:** tap to drop waypoints, with leg distances, total distance and ETA at your paddling speed.
+- **Live tracking:** a low-power GPS log of your trip.
+- **Marine forecast:** NWS Coastal Waters Forecast by zone, as a plain-language summary
+  plus the original text, with a 3-day history of forecast vs. buoy measurements.
+- **Tides & currents:** NOAA station predictions, slack water times.
+- **Chart management:** download areas for offline use and keep them updated weekly.
+
+## Ground rules
+
+1. **100% offline on the water.** Everything downloads before you launch. Nothing needs a network while paddling.
+2. **Lowest possible power.** Raster chart tiles, overlays that don't animate, GPS sampled only as often as needed, and no redraws while you aren't touching the screen.
+3. **Official data first.** NOAA charts, NWS forecasts, NOAA tide and current predictions, NDBC buoys.
+
+## Data sources
+
+| Data | Source | Offline form |
+|---|---|---|
+| Charts | NOAA Chart Display Service (NCDS) | MBTiles per region, updated weekly |
+| Marine forecast | NWS Coastal Waters Forecast (CWF), zones ANZ150–153 | Text + parsed periods, cached at sync |
+| Tides | NOAA CO-OPS tide predictions | Predictions stored a year ahead |
+| Currents | NOAA CO-OPS current predictions | Predictions stored a year ahead |
+| Wind / waves grid | NOAA / open model data (TBD) | Gridded forecast cached at sync |
+| Observations | NDBC buoys (e.g. 44007) | Last 3 days cached at sync |
+
+## Project layout
+
+```
+KayakAssist/
+  App/        app entry, tab structure
+  Map/        chart view, overlays, time scrubber
+  Data/       models, offline store, sync
+  Resources/  assets
+docs/         architecture and design notes
+project.yml   XcodeGen spec (generates the Xcode project)
+```
+
+## Building
+
+Requires a Mac with Xcode 16+.
+
+```sh
+brew install xcodegen
+xcodegen
+open KayakAssist.xcodeproj
+```
+
+## Design
+
+The UI mockups are on the design canvas in Claude.
