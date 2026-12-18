@@ -4,9 +4,9 @@ import Observation
 /// What the map home shows. Changed from the long-press tool grid.
 @Observable
 final class MapSettings {
-    var showTimeline = true
+    var showTimeline = false
     var showZoomButtons = true
-    var overlays: Set<Overlay> = [.wind, .current, .tide, .route, .course]
+    var overlays: Set<Overlay> = [.wind, .current, .tide, .route, .track, .course]
 
     /// Remembered between launches.
     var detail: ChartDetail = ChartDetail(rawValue: UserDefaults.standard.integer(forKey: "chartDetail")) ?? .standard {

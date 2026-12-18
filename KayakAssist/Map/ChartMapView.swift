@@ -13,8 +13,20 @@ struct ChartMapView: UIViewRepresentable {
     var showsUserLocation = true
     var onLongPress: () -> Void = {}
     var onRegionChange: ((MLNCoordinateBounds, Double) -> Void)? = nil
+    /// Recorded track to draw (empty hides it).
+    var track: [CLLocationCoordinate2D] = []
+    /// Where you were at the timeline's time, if on the track.
+    var trackMarker: CLLocationCoordinate2D? = nil
     var center = CLLocationCoordinate2D(latitude: 43.97, longitude: -69.34) // Muscongus Bay
     var zoom = 12.0
+
+    private static func same(_ a: CLLocationCoordinate2D?, _ b: CLLocationCoordinate2D?) -> Bool {
+        switch (a, b) {
+        case (nil, nil): true
+        case let (a?, b?): a.latitude == b.latitude && a.longitude == b.longitude
+        default: false
+        }
+    }
 
     private var tileMaxZoom: Double { online ? 18 : ChartAreaStore.maxZoom }
 
@@ -63,6 +75,11 @@ struct ChartMapView: UIViewRepresentable {
             coordinator.maxZoom = tileMaxZoom
             if let style = map.style { ChartStyle.apply(detail, maxZoom: tileMaxZoom, to: style) }
         }
+        if coordinator.track.count != track.count || !Self.same(coordinator.trackMarker, trackMarker) {
+            coordinator.track = track
+            coordinator.trackMarker = trackMarker
+            if let style = map.style { coordinator.renderTrack(on: style) }
+        }
     }
 
     final class Coordinator: NSObject, MLNMapViewDelegate {
@@ -70,6 +87,8 @@ struct ChartMapView: UIViewRepresentable {
         var maxZoom: Double
         var onLongPress: () -> Void
         var onRegionChange: ((MLNCoordinateBounds, Double) -> Void)?
+        var track: [CLLocationCoordinate2D] = []
+        var trackMarker: CLLocationCoordinate2D?
 
         init(detail: ChartDetail, maxZoom: Double, onLongPress: @escaping () -> Void,
              onRegionChange: ((MLNCoordinateBounds, Double) -> Void)?) {
@@ -81,11 +100,49 @@ struct ChartMapView: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             ChartStyle.apply(detail, maxZoom: maxZoom, to: style)
+            renderTrack(on: style)
             onRegionChange?(mapView.visibleCoordinateBounds, mapView.zoomLevel)
         }
 
         func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
             onRegionChange?(mapView.visibleCoordinateBounds, mapView.zoomLevel)
+        }
+
+        /// Track line and the timeline's position marker, drawn above the chart.
+        func renderTrack(on style: MLNStyle) {
+            let line: MLNShape? = track.count > 1
+                ? track.withUnsafeBufferPointer { MLNPolylineFeature(coordinates: $0.baseAddress!, count: UInt($0.count)) }
+                : nil
+            if let source = style.source(withIdentifier: "track") as? MLNShapeSource {
+                source.shape = line
+            } else {
+                let source = MLNShapeSource(identifier: "track", shape: line, options: nil)
+                style.addSource(source)
+                let layer = MLNLineStyleLayer(identifier: "track-line", source: source)
+                layer.lineColor = NSExpression(forConstantValue: UIColor.systemBlue)
+                layer.lineWidth = NSExpression(forConstantValue: 3)
+                layer.lineJoin = NSExpression(forConstantValue: "round")
+                layer.lineCap = NSExpression(forConstantValue: "round")
+                style.addLayer(layer)
+            }
+
+            var point: MLNPointFeature?
+            if let trackMarker {
+                point = MLNPointFeature()
+                point?.coordinate = trackMarker
+            }
+            if let source = style.source(withIdentifier: "track-marker") as? MLNShapeSource {
+                source.shape = point
+            } else {
+                let source = MLNShapeSource(identifier: "track-marker", shape: point, options: nil)
+                style.addSource(source)
+                let dot = MLNCircleStyleLayer(identifier: "track-marker-dot", source: source)
+                dot.circleRadius = NSExpression(forConstantValue: 7)
+                dot.circleColor = NSExpression(forConstantValue: UIColor.white)
+                dot.circleStrokeColor = NSExpression(forConstantValue: UIColor.systemBlue)
+                dot.circleStrokeWidth = NSExpression(forConstantValue: 3)
+                style.addLayer(dot)
+            }
         }
 
         @objc func longPressed(_ gesture: UILongPressGestureRecognizer) {

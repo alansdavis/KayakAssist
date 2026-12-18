@@ -1,11 +1,12 @@
 import SwiftUI
 
 /// Home screen: NOAA chart at your position. Long press the chart for the tool grid
-/// (timeline, zoom buttons, overlays). The timeline footer can be hidden there.
+/// (timeline, zoom buttons, overlays, tracking). The timeline starts hidden.
 struct MapHomeView: View {
     @Environment(TimeCursor.self) private var time
     @Environment(LocationService.self) private var location
     @Environment(NetworkMonitor.self) private var network
+    @Environment(TrackService.self) private var tracker
     @State private var settings = MapSettings()
     @State private var controller = MapController()
     @State private var showTools = false
@@ -13,8 +14,13 @@ struct MapHomeView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             ChartMapView(controller: controller, detail: settings.detail, online: network.isOnline,
-                         onLongPress: { showTools = true })
+                         onLongPress: { showTools = true },
+                         track: showsTrack ? tracker.points.map(\.coordinate) : [],
+                         trackMarker: showsTrack && settings.showTimeline ? tracker.position(at: time.selected) : nil)
                 .ignoresSafeArea(edges: .top)
+                .overlay(alignment: .top) {
+                    if tracker.isTracking || (showsTrack && !tracker.points.isEmpty) { trackChip }
+                }
 
             VStack(spacing: 10) {
                 if settings.showZoomButtons {
@@ -35,13 +41,34 @@ struct MapHomeView: View {
             .animation(.snappy, value: settings.showZoomButtons)
 
             if showTools {
-                ToolGridView(settings: settings) { showTools = false }
+                ToolGridView(settings: settings, tracker: tracker) { showTools = false }
                     .transition(.opacity)
                     .zIndex(1)
             }
         }
         .animation(.easeOut(duration: 0.2), value: showTools)
         .sensoryFeedback(.impact(weight: .medium), trigger: showTools) { _, open in open }
+    }
+
+    private var showsTrack: Bool { settings.overlays.contains(.track) }
+
+    /// Distance, time and average speed for the current track.
+    private var trackChip: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { _ in
+            HStack(spacing: 10) {
+                if tracker.isTracking {
+                    Image(systemName: "record.circle").foregroundStyle(.red)
+                        .accessibilityLabel("Recording")
+                }
+                Text(String(format: "%.2f nm", tracker.distanceNM))
+                Text(Duration.seconds(tracker.elapsed).formatted(.time(pattern: .hourMinute)))
+                Text(String(format: "%.1f kt avg", tracker.averageKnots))
+            }
+            .font(.subheadline.weight(.semibold).monospacedDigit())
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(.regularMaterial, in: .capsule)
+            .padding(.top, 4)
+        }
     }
 
     private var zoomButtons: some View {
@@ -76,7 +103,7 @@ struct MapHomeView: View {
                 .buttonStyle(.bordered)
                 .accessibilityLabel("One hour earlier")
                 Spacer()
-                Text(time.selected, format: .dateTime.weekday().hour())
+                Text(time.selected, format: .dateTime.weekday().hour().minute())
                     .font(.title3.bold())
                 Spacer()
                 Button { time.step(hours: 1) } label: {
@@ -85,8 +112,16 @@ struct MapHomeView: View {
                 .buttonStyle(.bordered)
                 .accessibilityLabel("One hour later")
             }
-            Button("Jump to now") { time.jumpToNow() }
-                .font(.footnote)
+            HStack(spacing: 16) {
+                Button("−15 min") { time.step(minutes: -15) }
+                Button("Now") { time.jumpToNow() }
+                Button("+15 min") { time.step(minutes: 15) }
+            }
+            .font(.footnote.weight(.semibold))
+            if showsTrack, tracker.position(at: time.selected) != nil {
+                Text("Your position at this time is marked on the track.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         .padding()
         .background(.regularMaterial, in: .rect(cornerRadius: 18))

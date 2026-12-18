@@ -4,6 +4,7 @@ import SwiftUI
 /// Each tile turns a map element on or off; lit tiles are on.
 struct ToolGridView: View {
     @Bindable var settings: MapSettings
+    @Bindable var tracker: TrackService
     var onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -20,6 +21,7 @@ struct ToolGridView: View {
                 .accessibilityLabel("Close tools")
                 .accessibilityAddTraits(.isButton)
 
+            ScrollView {
             VStack(spacing: 24) {
                 Text("Map tools").font(.title2.bold())
 
@@ -39,6 +41,28 @@ struct ToolGridView: View {
                 .padding(.horizontal, 24)
 
                 VStack(alignment: .leading, spacing: 8) {
+                    Text("Tracking").font(.headline)
+                    HStack {
+                        Button {
+                            if tracker.isTracking { tracker.stop() } else { tracker.start() }
+                        } label: {
+                            Label(tracker.isTracking ? "Stop track" : "Start track",
+                                  systemImage: tracker.isTracking ? "stop.circle.fill" : "record.circle")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(tracker.isTracking ? .red : .accentColor)
+                        Spacer()
+                        Picker("Save a point every", selection: $tracker.interval) {
+                            ForEach(TrackService.intervalChoices, id: \.self) { Text(Self.intervalLabel($0)).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                    }
+                    Text("Saves your position every \(Self.intervalLabel(tracker.interval)). Longer gaps save battery.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 24)
+
+                VStack(alignment: .leading, spacing: 8) {
                     Text("Chart detail").font(.headline)
                     Picker("Chart detail", selection: $settings.detail) {
                         ForEach(ChartDetail.allCases) { Text($0.title).tag($0) }
@@ -53,12 +77,19 @@ struct ToolGridView: View {
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
             }
+            .padding(.vertical, 24)
+            }
+            .scrollBounceBehavior(.basedOnSize)
             .scaleEffect(appeared || reduceMotion ? 1 : 0.85)
             .opacity(appeared ? 1 : 0)
         }
         .onAppear {
             withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75)) { appeared = true }
         }
+    }
+
+    static func intervalLabel(_ seconds: TimeInterval) -> String {
+        seconds < 60 ? "\(Int(seconds)) sec" : "\(Int(seconds / 60)) min"
     }
 
     private var detailHint: String {

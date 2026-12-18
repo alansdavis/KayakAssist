@@ -9,11 +9,13 @@ research and paddle, with overlays you can switch on and scrub forward in time.
 ## Core features
 
 - **Chart home:** official NOAA charts, current position, course over ground, speed.
-- **Overlays:** wind, tidal current, tide height, route and course, each toggled on its own.
+- **Overlays:** wind, current, tide, weather, planned route, track, predicted progress and course,
+  each toggled on its own from the long-press tool grid. See docs/BACKLOG.md for what's next.
 - **Time scrubber:** step through predicted conditions hour by hour; every overlay follows.
 - **Measure:** distance and bearing between any two points.
 - **Routes:** tap to drop waypoints, with leg distances, total distance and ETA at your paddling speed.
-- **Live tracking:** a low-power GPS log of your trip.
+- **Live tracking:** records your track with a save interval from 10 s to 60 min (30 s default);
+  shows distance, time and average speed; the timeline marks where you were at any time today.
 - **Marine forecast:** NWS Coastal Waters Forecast by zone, as a plain-language summary
   plus the original text, with a 3-day history of forecast vs. buoy measurements.
 - **Tides & currents:** NOAA station predictions, slack water times.

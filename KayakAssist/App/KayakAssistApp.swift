@@ -5,6 +5,7 @@ import MapLibre
 struct KayakAssistApp: App {
     @State private var timeCursor = TimeCursor()
     @State private var location = LocationService()
+    @State private var tracker = TrackService()
     @State private var network: NetworkMonitor
     @State private var charts: ChartAreaStore
 
@@ -36,6 +37,7 @@ struct KayakAssistApp: App {
             }
             .environment(timeCursor)
             .environment(location)
+            .environment(tracker)
             .environment(network)
             .environment(charts)
             .onAppear { location.start() }
