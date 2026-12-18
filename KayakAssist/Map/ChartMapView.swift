@@ -20,7 +20,14 @@ struct ChartMapView: UIViewRepresentable {
     /// Keep your position centred (while recording). Dragging the chart pauses this;
     /// it re-centres after a short pause.
     var followUser = false
-    var center = CLLocationCoordinate2D(latitude: 43.97, longitude: -69.34) // Muscongus Bay
+    /// Route, planned / predicted progress, arrows and shaded areas.
+    var overlays = MapOverlays()
+    /// Tap on the chart (not on a waypoint). Nil: taps do nothing.
+    var onMapTap: ((CLLocationCoordinate2D) -> Void)? = nil
+    /// Tap on a route waypoint (index).
+    var onWaypointTap: ((Int) -> Void)? = nil
+    static let defaultCenter = CLLocationCoordinate2D(latitude: 43.97, longitude: -69.34) // Muscongus Bay
+    var center = ChartMapView.defaultCenter
     var zoom = 12.0
 
     private var tileMaxZoom: Double { online ? 18 : ChartAreaStore.maxZoom }
@@ -56,6 +63,15 @@ struct ChartMapView: UIViewRepresentable {
         press.minimumPressDuration = 0.5
         map.addGestureRecognizer(press)
 
+        // Single tap (for route editing); waits for the map's own double-tap-to-zoom to fail.
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
+        for recognizer in map.gestureRecognizers ?? [] {
+            if let double = recognizer as? UITapGestureRecognizer, double.numberOfTapsRequired == 2 {
+                tap.require(toFail: double)
+            }
+        }
+        map.addGestureRecognizer(tap)
+
         controller.mapView = map
         return map
     }
@@ -64,7 +80,13 @@ struct ChartMapView: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.onLongPress = onLongPress
         coordinator.onRegionChange = onRegionChange
+        coordinator.onMapTap = onMapTap
+        coordinator.onWaypointTap = onWaypointTap
         controller.mapView = map
+        if coordinator.overlays != overlays {
+            coordinator.overlays = overlays
+            if let style = map.style { OverlayLayers.render(overlays, on: style) }
+        }
         if coordinator.detail != detail || coordinator.maxZoom != tileMaxZoom {
             coordinator.detail = detail
             coordinator.maxZoom = tileMaxZoom
@@ -90,6 +112,9 @@ struct ChartMapView: UIViewRepresentable {
         var trackPoints: [TrackPoint] = []
         var trackTime: Date?
         var followUser = false
+        var overlays = MapOverlays()
+        var onMapTap: ((CLLocationCoordinate2D) -> Void)?
+        var onWaypointTap: ((Int) -> Void)?
         private var refollow: DispatchWorkItem?
         static let refollowDelay: TimeInterval = 10
 
@@ -103,6 +128,7 @@ struct ChartMapView: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             ChartStyle.apply(detail, maxZoom: maxZoom, to: style)
+            OverlayLayers.render(overlays, on: style)
             TrackLayers.render(trackPoints, upTo: trackTime, on: style)
             onRegionChange?(mapView.visibleCoordinateBounds, mapView.zoomLevel)
         }
@@ -128,6 +154,23 @@ struct ChartMapView: UIViewRepresentable {
         func cancelRefollow() {
             refollow?.cancel()
             refollow = nil
+        }
+
+        @objc func tapped(_ gesture: UITapGestureRecognizer) {
+            guard let map = gesture.view as? MLNMapView, onMapTap != nil || onWaypointTap != nil else { return }
+            let point = gesture.location(in: map)
+            // A waypoint within 30 pt of the tap counts as tapping it.
+            if let onWaypointTap {
+                let hits = overlays.route.enumerated().map { (i, p) -> (Int, CGFloat) in
+                    let s = map.convert(p.coordinate, toPointTo: map)
+                    return (i, hypot(s.x - point.x, s.y - point.y))
+                }
+                if let nearest = hits.min(by: { $0.1 < $1.1 }), nearest.1 < 30 {
+                    onWaypointTap(nearest.0)
+                    return
+                }
+            }
+            onMapTap?(map.convert(point, toCoordinateFrom: map))
         }
 
         @objc func longPressed(_ gesture: UILongPressGestureRecognizer) {

@@ -9,6 +9,8 @@ struct TrackPoint: Codable, Equatable {
     let time: Date
     /// Metres per second, or -1 if unknown.
     let speed: Double
+    /// Direction of travel, degrees true, or nil if unknown.
+    var course: Double? = nil
 
     var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
     var location: CLLocation { CLLocation(latitude: latitude, longitude: longitude) }
@@ -181,6 +183,61 @@ final class TrackService: NSObject, CLLocationManagerDelegate {
     /// Average speed in knots.
     var averageKnots: Double { elapsed > 60 ? distanceNM / (elapsed / 3600) : 0 }
 
+    /// Direction of travel at the latest point, degrees true.
+    var currentHeading: Double? {
+        if let course = points.last?.course { return course }
+        guard points.count > 1 else { return nil }
+        let a = points[points.count - 2], b = points[points.count - 1]
+        return Nav.bearing(LatLon(a.coordinate), LatLon(b.coordinate))
+    }
+
+    /// Time spent moving (stops of more than 2 minutes, e.g. breaks on shore, left out).
+    var movingTime: TimeInterval {
+        guard points.count > 1 else { return 0 }
+        var total = 0.0
+        for i in 1..<points.count {
+            let gap = points[i].time.timeIntervalSince(points[i - 1].time)
+            let metres = points[i].location.distance(from: points[i - 1].location)
+            let knots = gap > 0 ? metres / gap * 3600 / 1852 / timeScale : 0
+            if knots >= 0.5 || gap <= 120 / timeScale { total += gap }
+        }
+        return total * timeScale
+    }
+
+    /// Average speed while moving, in knots.
+    var movingKnots: Double { movingTime > 60 ? distanceNM / (movingTime / 3600) : 0 }
+
+    func deleteSaved(_ track: SavedTrackInfo) {
+        try? FileManager.default.removeItem(at: track.url)
+        loadSavedList()
+    }
+
+    /// A GPX file of a saved track.
+    func gpxFile(for track: SavedTrackInfo) -> URL? {
+        guard let data = try? Data(contentsOf: track.url),
+              let saved = try? JSONDecoder().decode(SavedTrack.self, from: data) else { return nil }
+        return Self.gpx(name: saved.name, points: saved.points)
+    }
+
+    /// A GPX file of the current track.
+    func currentGPXFile() -> URL? { points.isEmpty ? nil : Self.gpx(name: defaultName, points: points) }
+
+    private static func gpx(name: String, points: [TrackPoint]) -> URL {
+        let iso = ISO8601DateFormatter()
+        var lines = ["<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+                     "<gpx version=\"1.1\" creator=\"KayakAssist\" xmlns=\"http://www.topografix.com/GPX/1/1\">",
+                     "  <trk><name>\(RouteStore.xml(name))</name><trkseg>"]
+        for p in points {
+            lines.append(String(format: "    <trkpt lat=\"%.6f\" lon=\"%.6f\">", p.latitude, p.longitude)
+                         + "<time>\(iso.string(from: p.time))</time></trkpt>")
+        }
+        lines += ["  </trkseg></trk>", "</gpx>"]
+        let safe = name.replacingOccurrences(of: "[^A-Za-z0-9 _-]", with: "", options: .regularExpression)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent((safe.isEmpty ? "Track" : safe) + ".gpx")
+        try? lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
     /// Where you were at `date` (nil before the track starts; your last point after it ends).
     func position(at date: Date) -> CLLocationCoordinate2D? { points.position(at: date) }
 
@@ -192,7 +249,8 @@ final class TrackService: NSObject, CLLocationManagerDelegate {
         for fix in locations where fix.horizontalAccuracy >= 0 && fix.horizontalAccuracy <= 100 {
             if let last = points.last, fix.timestamp.timeIntervalSince(last.time) < interval { continue }
             points.append(TrackPoint(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude,
-                                     time: fix.timestamp, speed: fix.speed))
+                                     time: fix.timestamp, speed: fix.speed,
+                                     course: fix.course >= 0 ? fix.course : nil))
             added = true
         }
         if added {

@@ -6,6 +6,7 @@ struct KayakAssistApp: App {
     @State private var timeCursor = TimeCursor()
     @State private var location = LocationService()
     @State private var tracker = TrackService()
+    @State private var routes = RouteStore()
     @State private var network: NetworkMonitor
     @State private var charts: ChartAreaStore
 
@@ -30,7 +31,7 @@ struct KayakAssistApp: App {
                     .tabItem { Label("Forecast", systemImage: "wind") }
                 Text("Tides")
                     .tabItem { Label("Tides", systemImage: "water.waves") }
-                Text("Plan")
+                PlanView()
                     .tabItem { Label("Plan", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
                 ChartsView()
                     .tabItem { Label("Charts", systemImage: "square.stack.3d.up") }
@@ -38,6 +39,7 @@ struct KayakAssistApp: App {
             .environment(timeCursor)
             .environment(location)
             .environment(tracker)
+            .environment(routes)
             .environment(network)
             .environment(charts)
             .onAppear { location.start() }

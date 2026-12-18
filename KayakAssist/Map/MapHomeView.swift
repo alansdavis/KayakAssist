@@ -7,6 +7,7 @@ struct MapHomeView: View {
     @Environment(LocationService.self) private var location
     @Environment(NetworkMonitor.self) private var network
     @Environment(TrackService.self) private var tracker
+    @Environment(RouteStore.self) private var routes
     @State private var settings = MapSettings()
     @State private var controller = MapController()
     @State private var showTools = false
@@ -17,10 +18,14 @@ struct MapHomeView: View {
                          onLongPress: { showTools = true },
                          trackPoints: showsTrack ? tracker.points : [],
                          trackTime: settings.showTimeline ? time.selected : nil,
-                         followUser: tracker.isTracking)
+                         followUser: tracker.isTracking,
+                         overlays: overlays)
                 .ignoresSafeArea(edges: .top)
                 .overlay(alignment: .top) {
-                    if tracker.isTracking || (showsTrack && !tracker.points.isEmpty) { trackChip }
+                    VStack(spacing: 6) {
+                        if tracker.isTracking || (showsTrack && !tracker.points.isEmpty) { trackChip }
+                        if tracker.isTracking, routes.active != nil { progressChip }
+                    }
                 }
 
             VStack(spacing: 10) {
@@ -62,16 +67,74 @@ struct MapHomeView: View {
                         .accessibilityLabel("Recording")
                 }
                 Text(String(format: "%.2f nm", tracker.distanceNM))
-                Text(Duration.seconds(tracker.elapsed).formatted(.time(pattern: .hourMinute)))
-                if let now = tracker.currentKnots, tracker.isTracking {
+                Text(Duration.seconds(tracker.movingTime).formatted(.time(pattern: .hourMinute)))
+                    .accessibilityLabel("Moving time")
+                if tracker.isTracking, let now = tracker.currentKnots {
                     Text(String(format: "%.1f kt", now))
                 }
-                Text(String(format: "%.1f avg", tracker.averageKnots))
+                if tracker.isTracking, let heading = tracker.currentHeading {
+                    Text(String(format: "%03.0f°M", Nav.magnetic(heading)))
+                        .accessibilityLabel("Heading")
+                }
+                Text(String(format: "%.1f avg", tracker.movingKnots))
+                    .accessibilityLabel("Moving average speed")
             }
             .font(.subheadline.weight(.semibold).monospacedDigit())
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(.regularMaterial, in: .capsule)
             .padding(.top, 4)
+        }
+    }
+
+    // MARK: - Route progress
+
+    /// Your current position: latest track point, else the phone's location.
+    private var currentPosition: LatLon? {
+        if let last = tracker.points.last { return LatLon(last.coordinate) }
+        return location.location.map { LatLon($0.coordinate) }
+    }
+
+    /// Speed used for predictions: your moving average, else the route's planned speed.
+    private var predictionKnots: Double {
+        tracker.movingKnots > 0.5 ? tracker.movingKnots : (routes.active?.speedKnots ?? 3)
+    }
+
+    private var overlays: MapOverlays {
+        var o = MapOverlays()
+        guard let route = routes.active else { return o }
+        if settings.overlays.contains(.route) {
+            o.route = route.points
+            if settings.showTimeline { o.plannedMarker = RouteProgress.plannedPosition(route, at: time.selected) }
+        }
+        if settings.overlays.contains(.predicted), let here = currentPosition {
+            let path = RouteProgress.predictedPath(route, from: here)
+            o.predicted = path
+            if settings.showTimeline {
+                o.predictedMarker = RouteProgress.predictedPosition(path: path, now: Date(),
+                                                                    speedKnots: predictionKnots, at: time.selected)
+            }
+        }
+        return o
+    }
+
+    /// Ahead / behind plan, distance off route and ETA.
+    private var progressChip: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            if let route = routes.active, let here = currentPosition,
+               let report = RouteProgress.report(route, current: here, now: context.date, speedKnots: predictionKnots) {
+                HStack(spacing: 10) {
+                    let minutes = Int(report.aheadMinutes.rounded())
+                    Text(minutes == 0 ? "On plan" : minutes > 0 ? "\(minutes) min ahead" : "\(-minutes) min behind")
+                        .foregroundStyle(minutes >= 0 ? Color(RouteColors.planned) : Color(RouteColors.predicted))
+                    if report.offRouteNM >= 0.05 {
+                        Text(String(format: "%.2f nm off", report.offRouteNM))
+                    }
+                    Text("ETA \(report.eta.formatted(date: .omitted, time: .shortened))")
+                }
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(.regularMaterial, in: .capsule)
+            }
         }
     }
 
