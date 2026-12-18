@@ -25,7 +25,8 @@ SwiftUI views (Map home, Forecast, Tides, Plan, Charts)
 ## Map
 
 - MapLibre Native for iOS with the NOAA Chart Display Service as a raster source
-  (WMTS, `GoogleMapsCompatible` tile matrix set, 256 px PNG, zoom 0–16).
+  (cached tiles, 256 px PNG). NOAA's tile levels are standard zoom minus 2, so
+  `NOAATileURLProtocol` rewrites `kayakassist-z/{z}/{y}/{x}` to `MapServer/tile/{z-2}/{y}/{x}`; usable zoom 2–18.
 - Offline: MapLibre offline packs (`MLNTilePyramidOfflineRegion`) store an area's tiles on the phone;
   the map then reads them with no network. NOAA's weekly MBTiles packages are a possible later alternative.
 - Overlays are lightweight vector layers redrawn only when the time cursor or viewport changes.

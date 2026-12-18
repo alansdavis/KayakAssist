@@ -12,7 +12,7 @@ struct ChartMapView: UIViewRepresentable {
         let styleURL = try? ChartStyle.localURL()
         let map = MLNMapView(frame: .zero, styleURL: styleURL)
         map.setCenter(center, zoomLevel: zoom, animated: false)
-        map.maximumZoomLevel = 16
+        map.maximumZoomLevel = 18
         map.showsUserLocation = true
         map.showsScale = true
         map.compassView.compassVisibility = .visible

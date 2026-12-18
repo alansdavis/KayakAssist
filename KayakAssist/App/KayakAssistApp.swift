@@ -1,9 +1,17 @@
 import SwiftUI
+import MapLibre
 
 @main
 struct KayakAssistApp: App {
     @State private var timeCursor = TimeCursor()
     @State private var location = LocationService()
+
+    init() {
+        // Route NOAA chart requests through the zoom-fixing protocol before any map loads.
+        let config = URLSessionConfiguration.default
+        config.protocolClasses = [NOAATileURLProtocol.self] + (config.protocolClasses ?? [])
+        MLNNetworkConfiguration.sharedManager.sessionConfiguration = config
+    }
 
     var body: some Scene {
         WindowGroup {
