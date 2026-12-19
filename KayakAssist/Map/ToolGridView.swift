@@ -126,13 +126,13 @@ struct ToolGridView: View {
                 }
                 .buttonStyle(.borderedProminent).tint(.red)
             } else if tracker.points.isEmpty {
-                Button { tracker.start() } label: {
+                Button { tracker.start(); settings.overlays.insert(.track) } label: {
                     Label("Start track", systemImage: "record.circle")
                 }
                 .buttonStyle(.borderedProminent)
             } else {
                 HStack(spacing: 8) {
-                    Button { tracker.continueTrack() } label: { Label("Continue", systemImage: "play.fill") }
+                    Button { tracker.continueTrack(); settings.overlays.insert(.track) } label: { Label("Continue", systemImage: "play.fill") }
                         .buttonStyle(.borderedProminent)
                     Button {
                         trackName = tracker.defaultName

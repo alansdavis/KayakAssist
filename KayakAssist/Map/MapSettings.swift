@@ -6,7 +6,7 @@ import Observation
 final class MapSettings {
     var showTimeline = false
     var showZoomButtons = true
-    var overlays: Set<Overlay> = [.forecastMap, .current, .tide, .route, .track, .course]
+    var overlays: Set<Overlay> = []  // all off at start; turn on from the long-press tools
 
     /// The coloured forecast layer (wind, gusts, waves, rain…). Remembered.
     var fieldLayer: FieldLayer = FieldLayer(rawValue: UserDefaults.standard.string(forKey: "fieldLayer") ?? "") ?? .wind {
