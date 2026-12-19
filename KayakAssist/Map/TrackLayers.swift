@@ -35,7 +35,9 @@ extension Array where Element == TrackPoint {
 enum TrackLayers {
     private static func byZoom(_ stops: [Double: Double]) -> NSExpression {
         let dict = Dictionary(uniqueKeysWithValues: stops.map { (NSNumber(value: $0.key), NSNumber(value: $0.value)) })
-        return NSExpression(format: "mgl_interpolate:withCurveType:parameters:stops:($zoomLevel, 'linear', nil, %@)", dict)
+        // Built directly: iOS now refuses this function inside NSExpression(format:).
+        return NSExpression(forMLNInterpolating: .zoomLevelVariable, curveType: .linear,
+                            parameters: nil, stops: NSExpression(forConstantValue: dict))
     }
 
     private static let lineWidth = byZoom([10: 2, 13: 3.5, 15: 5, 17: 7.5, 18: 9])

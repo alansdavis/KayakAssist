@@ -46,6 +46,7 @@ struct ChartMapView: UIViewRepresentable {
         let styleURL = try? ChartStyle.localURL()
         let map = MLNMapView(frame: .zero, styleURL: styleURL)
         map.delegate = context.coordinator
+        map.automaticallyAdjustsContentInset = true
         // Keep the chart north-up and flat, like a paper chart; the forecast overlay relies on it.
         map.allowsRotating = false
         map.allowsTilting = false

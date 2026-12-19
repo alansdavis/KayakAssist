@@ -38,7 +38,9 @@ struct MapOverlays: Equatable {
 enum OverlayLayers {
     private static func byZoom(_ stops: [Double: Double]) -> NSExpression {
         let dict = Dictionary(uniqueKeysWithValues: stops.map { (NSNumber(value: $0.key), NSNumber(value: $0.value)) })
-        return NSExpression(format: "mgl_interpolate:withCurveType:parameters:stops:($zoomLevel, 'linear', nil, %@)", dict)
+        // Built directly: iOS now refuses this function inside NSExpression(format:).
+        return NSExpression(forMLNInterpolating: .zoomLevelVariable, curveType: .linear,
+                            parameters: nil, stops: NSExpression(forConstantValue: dict))
     }
 
     static func render(_ o: MapOverlays, on style: MLNStyle) {
