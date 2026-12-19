@@ -5,6 +5,7 @@ import SwiftUI
 /// forecast saved on the phone. Links to the NWS marine forecast.
 struct ForecastView: View {
     @Environment(WeatherStore.self) private var store
+    @Environment(FieldStore.self) private var fields
     @Environment(LocationService.self) private var location
     @State private var selected = 0
 
@@ -37,16 +38,9 @@ struct ForecastView: View {
                         if let water = hours[i].s.waterF, water < 60 { WaterNote(waterF: water) }
                     }
 
-                    NavigationLink {
-                        MarineForecastView()
-                    } label: {
-                        Text("Read the NWS marine forecast")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(.background, in: .rect(cornerRadius: 12))
+                    if let error = store.lastError ?? fields.lastError {
+                        Text(error).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
                     }
-
-                    footer
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 16)
@@ -54,16 +48,13 @@ struct ForecastView: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Weather")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    if store.lastSync != nil {
-                        Label("Saved offline", systemImage: "checkmark.icloud")
-                            .labelStyle(.titleAndIcon)
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.green)
-                    }
-                }
+                ToolbarItem(placement: .topBarTrailing) { SavedBadge(saved: savedAt, updating: store.isSyncing || fields.isSyncing) }
             }
-            .refreshable { await store.sync() }
+            // Pull down: refresh the NWS forecast, the marine forecast and the forecast map.
+            .refreshable {
+                await store.sync()
+                await fields.sync()
+            }
         }
     }
 
@@ -104,14 +95,9 @@ struct ForecastView: View {
         .frame(maxWidth: .infinity, minHeight: 200)
     }
 
-    private var footer: some View {
-        VStack(spacing: 4) {
-            if let last = store.lastSync {
-                Text("NWS forecast downloaded \(last.formatted(.relative(presentation: .named))). Pull down to refresh.")
-            }
-            if let error = store.lastError { Text(error).foregroundStyle(.red) }
-        }
-        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+    /// When the forecasts on the phone were last updated: the older of the NWS and map downloads.
+    private var savedAt: Date? {
+        [store.lastSync, fields.data?.downloaded].compactMap { $0 }.min()
     }
 
     /// First and last thunder hour in the next 24.
@@ -119,6 +105,37 @@ struct ForecastView: View {
         let stormy = hours.filter { ($0.s.thunderChance ?? 0) >= 10 }
         guard let first = stormy.first, let last = stormy.last else { return nil }
         return (first.time, last.time.addingTimeInterval(3600), stormy.compactMap(\.s.thunderChance).max() ?? 0)
+    }
+}
+
+// MARK: - Saved badge
+
+/// "Saved 7:32 AM": green when fresh, yellow when over 4 hours old, red over 8.
+private struct SavedBadge: View {
+    let saved: Date?
+    let updating: Bool
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let age = saved.map { context.date.timeIntervalSince($0) } ?? .infinity
+            let (fg, bg): (Color, Color) = age > 8 * 3600 ? (.white, .red)
+                : age > 4 * 3600 ? (.black, .yellow) : (.green, .clear)
+            Label(text, systemImage: updating ? "arrow.triangle.2.circlepath" : age > 4 * 3600 ? "exclamationmark.icloud" : "checkmark.icloud")
+                .labelStyle(.titleAndIcon)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(fg)
+                .padding(.horizontal, bg == .clear ? 0 : 8).padding(.vertical, 3)
+                .background(bg, in: .capsule)
+                .accessibilityLabel(updating ? "Updating forecasts" : "Forecasts \(text)" + (age > 8 * 3600 ? ", over 8 hours old" : age > 4 * 3600 ? ", over 4 hours old" : ""))
+        }
+    }
+
+    private var text: String {
+        if updating { return "Updating…" }
+        guard let saved else { return "Not saved yet" }
+        let time = saved.formatted(date: .omitted, time: .shortened)
+        return Calendar.current.isDateInToday(saved) ? "Saved \(time)"
+            : "Saved \(saved.formatted(.dateTime.month(.abbreviated).day())), \(time)"
     }
 }
 
