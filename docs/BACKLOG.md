@@ -37,3 +37,7 @@
 - **More named places** for the SOS landmark (islands and points from the chart data).
 - **Trip prep**: one "Get ready" button that refreshes charts, tides, currents and forecast before launch,
   with the age of each shown.
+
+## Hiking and overlanding (future apps)
+- USGS topo and topo + aerial base maps are built (Map style in the map tools); reuse them.
+- Overlays: Forest Service Motor Vehicle Use Maps (legal routes), BLM roads, trailheads.

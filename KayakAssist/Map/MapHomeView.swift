@@ -22,7 +22,8 @@ struct MapHomeView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            ChartMapView(controller: controller, detail: settings.detail, online: network.isOnline,
+            ChartMapView(controller: controller, detail: settings.detail, mapStyle: settings.mapStyle,
+                         online: network.isOnline,
                          onLongPress: { showTools = true },
                          onRegionChange: { bounds, _ in visibleBounds = bounds },
                          viewport: viewport,

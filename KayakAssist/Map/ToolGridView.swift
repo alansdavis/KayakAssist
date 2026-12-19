@@ -49,14 +49,26 @@ struct ToolGridView: View {
                     trackingSection
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Chart detail").font(.headline)
-                        Picker("Chart detail", selection: $settings.detail) {
+                        Text("Map style").font(.headline)
+                        HStack(spacing: 10) {
+                            ForEach(MapStyle.allCases) { style in
+                                tile(style.title, symbol: style.symbol, isOn: settings.mapStyle == style) {
+                                    settings.mapStyle = style
+                                }
+                            }
+                        }
+                        Text(settings.mapStyle.hint).font(.footnote).foregroundStyle(.secondary)
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Map detail").font(.headline)
+                        Picker("Map detail", selection: $settings.detail) {
                             ForEach(ChartDetail.allCases) { Text($0.title).tag($0) }
                         }
                         .pickerStyle(.segmented)
                         Text(detailHint).font(.footnote).foregroundStyle(.secondary)
                         Button { showCharts = true } label: {
-                            Label("Offline charts…", systemImage: "square.stack.3d.down.right")
+                            Label("Offline maps…", systemImage: "square.stack.3d.down.right")
                         }
                         .buttonStyle(.bordered)
                     }
@@ -219,9 +231,9 @@ struct ToolGridView: View {
 
     private var detailHint: String {
         switch settings.detail {
-        case .simpler: "Bigger text and more place names, fewer depths."
-        case .standard: "NOAA's own detail for this zoom."
-        case .more: "More depths and symbols, smaller text."
+        case .simpler: settings.mapStyle == .chart ? "Bigger text and more place names, fewer depths." : "Bigger text and simpler detail."
+        case .standard: "The map's own detail for this zoom."
+        case .more: settings.mapStyle == .chart ? "More depths and symbols, smaller text." : "More detail, smaller text."
         }
     }
 

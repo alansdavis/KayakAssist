@@ -8,6 +8,10 @@ struct ChartAreaInfo: Codable {
     var name: String
     var created: Date
     var updated: Date?
+    /// Base map downloaded (raw value of MapStyle); nil for areas saved before map styles = NOAA chart.
+    var mapStyle: String?
+
+    var style: MapStyle { mapStyle.flatMap(MapStyle.init(rawValue:)) ?? .chart }
 }
 
 /// Downloaded chart areas: add, delete, update weekly on Wi-Fi, and resume
@@ -110,11 +114,11 @@ final class ChartAreaStore {
 
     // MARK: - Actions
 
-    func add(name: String, bounds: MLNCoordinateBounds) {
-        guard let styleURL = try? ChartStyle.localURL() else { return }
+    func add(name: String, bounds: MLNCoordinateBounds, mapStyle: MapStyle = .chart) {
+        guard let styleURL = try? ChartStyle.localURL(for: mapStyle) else { return }
         let region = MLNTilePyramidOfflineRegion(styleURL: styleURL, bounds: bounds,
                                                  fromZoomLevel: Self.minZoom, toZoomLevel: Self.maxZoom)
-        let info = ChartAreaInfo(name: name, created: Date(), updated: nil)
+        let info = ChartAreaInfo(name: name, created: Date(), updated: nil, mapStyle: mapStyle.rawValue)
         let context = (try? JSONEncoder().encode(info)) ?? Data(name.utf8)
         MLNOfflineStorage.shared.addPack(for: region, withContext: context) { [weak self] pack, error in
             DispatchQueue.main.async {

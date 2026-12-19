@@ -30,6 +30,11 @@ final class MapSettings {
     }
 
     /// Remembered between launches.
+    /// Base map: NOAA chart, USGS topo or topo + aerial. Remembered.
+    var mapStyle: MapStyle = MapStyle.saved {
+        didSet { MapStyle.saved = mapStyle }
+    }
+
     var detail: ChartDetail = ChartDetail(rawValue: UserDefaults.standard.integer(forKey: "chartDetail")) ?? .standard {
         didSet { UserDefaults.standard.set(detail.rawValue, forKey: "chartDetail") }
     }

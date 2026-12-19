@@ -8,6 +8,8 @@ import MapLibre
 struct ChartMapView: UIViewRepresentable {
     var controller: MapController
     var detail: ChartDetail = .standard
+    /// Base map: NOAA chart, USGS topo, or topo over aerial photos.
+    var mapStyle: MapStyle = .chart
     /// Offline, the chart stops asking for tiles past the downloaded zoom and enlarges those instead.
     var online: Bool = true
     var showsUserLocation = true
@@ -36,20 +38,17 @@ struct ChartMapView: UIViewRepresentable {
     var center = ChartMapView.defaultCenter
     var zoom = 12.0
 
-    private var tileMaxZoom: Double { online ? 18 : ChartAreaStore.maxZoom }
+    private var tileMaxZoom: Double { online ? mapStyle.maxZoom : min(mapStyle.maxZoom, ChartAreaStore.maxZoom) }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(detail: detail, maxZoom: tileMaxZoom, onLongPress: onLongPress, onRegionChange: onRegionChange)
+        Coordinator(detail: detail, mapStyle: mapStyle, maxZoom: tileMaxZoom, onLongPress: onLongPress, onRegionChange: onRegionChange)
     }
 
     func makeUIView(context: Context) -> MLNMapView {
-        let styleURL = try? ChartStyle.localURL()
+        let styleURL = try? ChartStyle.localURL(for: mapStyle)
         let map = MLNMapView(frame: .zero, styleURL: styleURL)
         map.delegate = context.coordinator
         map.automaticallyAdjustsContentInset = true
-        // Keep the chart north-up and flat, like a paper chart; the forecast overlay relies on it.
-        map.allowsRotating = false
-        map.allowsTilting = false
         map.setCenter(center, zoomLevel: zoom, animated: false)
         map.minimumZoomLevel = 5
         map.maximumZoomLevel = 18
@@ -103,10 +102,11 @@ struct ChartMapView: UIViewRepresentable {
             coordinator.overlays = overlays
             if let style = map.style { OverlayLayers.render(overlays, on: style) }
         }
-        if coordinator.detail != detail || coordinator.maxZoom != tileMaxZoom {
+        if coordinator.detail != detail || coordinator.maxZoom != tileMaxZoom || coordinator.mapStyle != mapStyle {
             coordinator.detail = detail
             coordinator.maxZoom = tileMaxZoom
-            if let style = map.style { ChartStyle.apply(detail, maxZoom: tileMaxZoom, to: style) }
+            coordinator.mapStyle = mapStyle
+            if let style = map.style { ChartStyle.apply(mapStyle, detail: detail, maxZoom: tileMaxZoom, to: style) }
         }
         if coordinator.followUser != followUser {
             coordinator.followUser = followUser
@@ -122,6 +122,7 @@ struct ChartMapView: UIViewRepresentable {
 
     final class Coordinator: NSObject, MLNMapViewDelegate {
         var detail: ChartDetail
+        var mapStyle: MapStyle
         var maxZoom: Double
         var onLongPress: () -> Void
         var onRegionChange: ((MLNCoordinateBounds, Double) -> Void)?
@@ -137,16 +138,17 @@ struct ChartMapView: UIViewRepresentable {
         private var refollow: DispatchWorkItem?
         static let refollowDelay: TimeInterval = 10
 
-        init(detail: ChartDetail, maxZoom: Double, onLongPress: @escaping () -> Void,
+        init(detail: ChartDetail, mapStyle: MapStyle, maxZoom: Double, onLongPress: @escaping () -> Void,
              onRegionChange: ((MLNCoordinateBounds, Double) -> Void)?) {
             self.detail = detail
+            self.mapStyle = mapStyle
             self.maxZoom = maxZoom
             self.onLongPress = onLongPress
             self.onRegionChange = onRegionChange
         }
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
-            ChartStyle.apply(detail, maxZoom: maxZoom, to: style)
+            ChartStyle.apply(mapStyle, detail: detail, maxZoom: maxZoom, to: style)
             FieldImage.apply(fields, opacity: fieldOpacity, to: style)
             OverlayLayers.render(overlays, on: style)
             TrackLayers.render(trackPoints, upTo: trackTime, on: style)

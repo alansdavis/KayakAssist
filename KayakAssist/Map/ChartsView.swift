@@ -37,7 +37,7 @@ struct ChartsView: View {
                     Section { Text(error).font(.footnote).foregroundStyle(.red) }
                 }
             }
-            .navigationTitle("Charts")
+            .navigationTitle("Offline maps")
             .toolbar {
                 Button { showNewArea = true } label: { Image(systemName: "plus") }
                     .accessibilityLabel("New chart area")
@@ -54,7 +54,7 @@ private struct AreaRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(area.info.name).font(.headline)
+                Label(area.info.name, systemImage: area.info.style.symbol).font(.headline)
                 Spacer()
                 if area.needsUpdate {
                     Button("Update", action: onUpdate)
@@ -65,6 +65,7 @@ private struct AreaRow: View {
             }
             if area.isComplete {
                 HStack(spacing: 4) {
+                    Text(area.info.style.title + " ·")
                     Text(ByteCountFormatter.string(fromByteCount: Int64(area.bytes), countStyle: .file))
                     if let updated = area.info.updated {
                         Text("· updated")

@@ -11,12 +11,13 @@ struct NewAreaView: View {
     @State private var controller = MapController()
     @State private var name = ""
     @State private var bounds: MLNCoordinateBounds?
+    @State private var mapStyle = MapStyle.saved
 
     private static let maxTiles = 40_000
 
     private var tiles: Int { bounds.map(ChartAreaStore.tileCount(for:)) ?? 0 }
     private var estimatedSize: String {
-        ByteCountFormatter.string(fromByteCount: Int64(tiles * ChartAreaStore.estimatedBytesPerTile),
+        ByteCountFormatter.string(fromByteCount: Int64(tiles * mapStyle.estimatedBytesPerTile),
                                   countStyle: .file)
     }
     private var tooBig: Bool { tiles > Self.maxTiles }
@@ -27,7 +28,7 @@ struct NewAreaView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                ChartMapView(controller: controller, online: network.isOnline, showsUserLocation: false,
+                ChartMapView(controller: controller, mapStyle: mapStyle, online: network.isOnline, showsUserLocation: false,
                              onRegionChange: { newBounds, _ in bounds = newBounds },
                              zoom: 10.5)
                     .overlay {
@@ -38,7 +39,11 @@ struct NewAreaView: View {
                     }
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Everything inside the frame downloads, at every zoom from 8 to 16.")
+                    Picker("Map", selection: $mapStyle) {
+                        ForEach(MapStyle.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    Text("Everything inside the frame downloads, at every zoom from 8 to 16. Download each map style you want offline.")
                         .font(.footnote).foregroundStyle(.secondary)
                     TextField("Area name, e.g. Penobscot Bay", text: $name)
                         .textFieldStyle(.roundedBorder)
@@ -58,13 +63,13 @@ struct NewAreaView: View {
                 .padding()
                 .background(.bar)
             }
-            .navigationTitle("New chart area")
+            .navigationTitle("New offline area")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Download") {
-                        if let bounds { store.add(name: name.trimmingCharacters(in: .whitespaces), bounds: bounds) }
+                        if let bounds { store.add(name: name.trimmingCharacters(in: .whitespaces), bounds: bounds, mapStyle: mapStyle) }
                         dismiss()
                     }
                     .disabled(!canDownload)
