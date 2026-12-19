@@ -17,6 +17,7 @@ struct MapHomeView: View {
     @State private var showTools = false
     @State private var fieldImages: [FieldImage] = []
     @State private var visibleBounds: MLNCoordinateBounds?
+    @State private var viewport = LiveViewport()
     @State private var readoutAt: LatLon?
 
     var body: some View {
@@ -24,6 +25,7 @@ struct MapHomeView: View {
             ChartMapView(controller: controller, detail: settings.detail, online: network.isOnline,
                          onLongPress: { showTools = true },
                          onRegionChange: { bounds, _ in visibleBounds = bounds },
+                         viewport: viewport,
                          trackPoints: showsTrack ? tracker.points : [],
                          trackTime: settings.showTimeline ? time.selected : nil,
                          followUser: tracker.isTracking,
@@ -102,7 +104,8 @@ struct MapHomeView: View {
     @ViewBuilder private var streaks: some View {
         if showsField, let set = fields.set, let flow = settings.fieldLayer.streaks {
             FlowStreaksView(data: set, speed: flow.speed, direction: flow.direction, time: overlayTime,
-                            bounds: visibleBounds, animated: settings.animateFlow && !tracker.isTracking)
+                            viewport: viewport, animated: settings.animateFlow && !tracker.isTracking,
+                            color: settings.streakColor.color)
         }
     }
 

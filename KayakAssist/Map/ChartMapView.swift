@@ -13,6 +13,8 @@ struct ChartMapView: UIViewRepresentable {
     var showsUserLocation = true
     var onLongPress: () -> Void = {}
     var onRegionChange: ((MLNCoordinateBounds, Double) -> Void)? = nil
+    /// Kept up to date every frame while the chart moves.
+    var viewport: LiveViewport? = nil
     /// Recorded track to draw (empty hides it).
     var trackPoints: [TrackPoint] = []
     /// The timeline's time: the track is shown up to here, with a marker. Nil shows it all.
@@ -44,6 +46,9 @@ struct ChartMapView: UIViewRepresentable {
         let styleURL = try? ChartStyle.localURL()
         let map = MLNMapView(frame: .zero, styleURL: styleURL)
         map.delegate = context.coordinator
+        // Keep the chart north-up and flat, like a paper chart; the forecast overlay relies on it.
+        map.allowsRotating = false
+        map.allowsTilting = false
         map.setCenter(center, zoomLevel: zoom, animated: false)
         map.minimumZoomLevel = 5
         map.maximumZoomLevel = 18
@@ -84,6 +89,7 @@ struct ChartMapView: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.onLongPress = onLongPress
         coordinator.onRegionChange = onRegionChange
+        coordinator.viewport = viewport
         coordinator.onMapTap = onMapTap
         coordinator.onWaypointTap = onWaypointTap
         controller.mapView = map
@@ -118,6 +124,7 @@ struct ChartMapView: UIViewRepresentable {
         var maxZoom: Double
         var onLongPress: () -> Void
         var onRegionChange: ((MLNCoordinateBounds, Double) -> Void)?
+        weak var viewport: LiveViewport?
         var trackPoints: [TrackPoint] = []
         var trackTime: Date?
         var followUser = false
@@ -142,10 +149,17 @@ struct ChartMapView: UIViewRepresentable {
             FieldImage.apply(fields, opacity: fieldOpacity, to: style)
             OverlayLayers.render(overlays, on: style)
             TrackLayers.render(trackPoints, upTo: trackTime, on: style)
+            viewport?.bounds = mapView.visibleCoordinateBounds
             onRegionChange?(mapView.visibleCoordinateBounds, mapView.zoomLevel)
         }
 
+        /// Every frame while the chart moves, so overlays drawn on top move with it.
+        func mapViewRegionIsChanging(_ mapView: MLNMapView) {
+            viewport?.bounds = mapView.visibleCoordinateBounds
+        }
+
         func mapView(_ mapView: MLNMapView, regionDidChangeWith reason: MLNCameraChangeReason, animated: Bool) {
+            viewport?.bounds = mapView.visibleCoordinateBounds
             onRegionChange?(mapView.visibleCoordinateBounds, mapView.zoomLevel)
             let gestures: MLNCameraChangeReason = [.gesturePan, .gesturePinch, .gestureZoomIn, .gestureZoomOut,
                                                    .gestureOneFingerZoom, .gestureRotate, .gestureTilt]

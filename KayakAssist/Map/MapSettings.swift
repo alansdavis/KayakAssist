@@ -1,3 +1,4 @@
+import SwiftUI
 import Foundation
 import Observation
 
@@ -23,6 +24,11 @@ final class MapSettings {
         didSet { UserDefaults.standard.set(animateFlow, forKey: "animateFlow") }
     }
 
+    /// Colour of the wind and wave streaks; white is hard to see over light colours. Remembered.
+    var streakColor: StreakColor = StreakColor(rawValue: UserDefaults.standard.string(forKey: "streakColor") ?? "") ?? .white {
+        didSet { UserDefaults.standard.set(streakColor.rawValue, forKey: "streakColor") }
+    }
+
     /// Remembered between launches.
     var detail: ChartDetail = ChartDetail(rawValue: UserDefaults.standard.integer(forKey: "chartDetail")) ?? .standard {
         didSet { UserDefaults.standard.set(detail.rawValue, forKey: "chartDetail") }
@@ -30,5 +36,21 @@ final class MapSettings {
 
     func toggle(_ overlay: Overlay) {
         if overlays.contains(overlay) { overlays.remove(overlay) } else { overlays.insert(overlay) }
+    }
+}
+
+/// Colours offered for the wind and wave streaks.
+enum StreakColor: String, CaseIterable, Identifiable {
+    case white, black, charcoal, yellow, navy
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var color: Color {
+        switch self {
+        case .white: .white
+        case .black: .black
+        case .charcoal: Color(red: 0.25, green: 0.25, blue: 0.28)
+        case .yellow: Color(red: 1, green: 0.9, blue: 0.2)
+        case .navy: Color(red: 0.05, green: 0.12, blue: 0.4)
+        }
     }
 }

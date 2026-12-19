@@ -107,6 +107,22 @@ struct ToolGridView: View {
                 Text("\(Int(settings.fieldOpacity * 100))%").font(.subheadline.monospacedDigit()).frame(width: 44, alignment: .trailing)
             }
             Toggle("Moving streaks", isOn: $settings.animateFlow).font(.subheadline)
+            HStack {
+                Text("Streak colour").font(.subheadline)
+                Spacer()
+                ForEach(StreakColor.allCases) { c in
+                    Button { settings.streakColor = c } label: {
+                        Circle().fill(c.color)
+                            .frame(width: 26, height: 26)
+                            .overlay(Circle().strokeBorder(.gray.opacity(0.5), lineWidth: 1))
+                            .overlay(Circle().strokeBorder(Color.accentColor, lineWidth: 3).padding(-4)
+                                .opacity(settings.streakColor == c ? 1 : 0))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(c.title)
+                    .accessibilityAddTraits(settings.streakColor == c ? .isSelected : [])
+                }
+            }
             Group {
                 if fields.isSyncing {
                     Text("Downloading the forecast map…")
