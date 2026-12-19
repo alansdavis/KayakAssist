@@ -328,7 +328,7 @@ private struct VisibilityRainChart: View {
     let selected: Date
 
     var body: some View {
-        ChartCard(title: "Visibility & rain", note: "fog under 1 nm shaded") {
+        ChartCard(title: "Visibility & rain", note: "line = visibility, bars = rain") {
             Chart {
                 if let first = hours.first?.time, let last = hours.last?.time {
                     RectangleMark(xStart: .value("Start", first), xEnd: .value("End", last),
@@ -355,11 +355,6 @@ private struct VisibilityRainChart: View {
                 }
             }
             .chartXAxis { AxisMarks(values: .stride(by: .hour, count: 6)) { AxisValueLabel(format: .dateTime.hour()) } }
-            HStack(spacing: 14) {
-                Label("Visibility", systemImage: "line.diagonal").foregroundStyle(Color(white: 0.25))
-                Label("Chance of rain", systemImage: "square.fill").foregroundStyle(.blue.opacity(0.6))
-            }
-            .font(.caption)
         }
     }
 }
