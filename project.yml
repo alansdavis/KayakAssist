@@ -19,7 +19,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         # Your Apple team ID (Xcode > Settings > Accounts), so xcodegen keeps signing set up:
-        # DEVELOPMENT_TEAM: ABCDE12345
+        DEVELOPMENT_TEAM: PSYZH7PHM6
     info:
       path: KayakAssist/Resources/Info.plist
       properties:
