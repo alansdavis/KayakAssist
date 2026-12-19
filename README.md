@@ -37,6 +37,7 @@ See docs/BACKLOG.md for what's next.
 | Currents | NOAA CO-OPS current predictions | Max/slack predictions six months ahead |
 | Wind / weather grid | NWS gridpoint forecast (api.weather.gov) | Hourly values for a 6×5 grid, refreshed hourly |
 | Water temperature | NOAA CO-OPS, Rockland | Latest reading |
+| Forecast map layers | Open-Meteo weather + marine APIs (free, non-commercial) | 72 h on a 12×20 grid, refreshed every 3 h |
 
 ## Project layout
 

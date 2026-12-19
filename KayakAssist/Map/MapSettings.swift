@@ -6,7 +6,17 @@ import Observation
 final class MapSettings {
     var showTimeline = false
     var showZoomButtons = true
-    var overlays: Set<Overlay> = [.wind, .current, .tide, .route, .track, .course]
+    var overlays: Set<Overlay> = [.forecastMap, .current, .tide, .route, .track, .course]
+
+    /// The coloured forecast layer (wind, gusts, waves, rain…). Remembered.
+    var fieldLayer: FieldLayer = FieldLayer(rawValue: UserDefaults.standard.string(forKey: "fieldLayer") ?? "") ?? .wind {
+        didSet { UserDefaults.standard.set(fieldLayer.rawValue, forKey: "fieldLayer") }
+    }
+
+    /// Moving streaks for wind and waves. Always still while recording a track, to save battery.
+    var animateFlow: Bool = UserDefaults.standard.object(forKey: "animateFlow") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(animateFlow, forKey: "animateFlow") }
+    }
 
     /// Remembered between launches.
     var detail: ChartDetail = ChartDetail(rawValue: UserDefaults.standard.integer(forKey: "chartDetail")) ?? .standard {

@@ -143,13 +143,13 @@ struct MarineForecastView: View {
     }
 }
 
-private struct PeriodCard: View {
+struct PeriodCard: View {
     let period: MarinePeriod
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(period.name.capitalized).font(.title3.bold())
-            FlowChips(chips: period.chips)
+            ChipFlow(chips: period.chips)
             Text(period.text).font(.subheadline).foregroundStyle(.secondary)
             Text("Kayak read: " + period.kayakRead)
                 .font(.subheadline.weight(.semibold))
@@ -158,31 +158,6 @@ private struct PeriodCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(.background, in: .rect(cornerRadius: 14))
-    }
-}
-
-/// Wrapping row of small chips.
-private struct FlowChips: View {
-    let chips: [String]
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) { chipViews }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) { ForEach(Array(chips.prefix(2)), id: \.self) { chip($0) } }
-                HStack(spacing: 6) { ForEach(Array(chips.dropFirst(2)), id: \.self) { chip($0) } }
-            }
-        }
-    }
-
-    private var chipViews: some View { ForEach(chips, id: \.self) { chip($0) } }
-
-    private func chip(_ text: String) -> some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(Color.teal.opacity(0.12), in: .rect(cornerRadius: 8))
-            .lineLimit(1)
     }
 }
 

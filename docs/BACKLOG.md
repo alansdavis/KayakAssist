@@ -18,7 +18,15 @@
 - **SOS**: red button on the map; position in DDM and decimal; nearest named place; MAYDAY call with
   your caller name; Call 911 and Text position.
 
+- **Forecast map** (PredictWind-style): coloured layer for wind, gusts, waves, rain, cloud, fog,
+  air and sea temperature from Open-Meteo (HRRR, NBM, ECMWF, GFS or best match) on a ~7 km grid,
+  moving streaks for wind and waves, colour scale, tap-anywhere readout; kept offline.
+- **SOS in the tab bar**; offline charts moved into the map tools; consistent tide-chart scale per station.
+
 ## Next
+- **Gridded currents**: Open-Meteo's ocean currents are ~8 km and not meant for coastal navigation.
+  NECOFS (UMass FVCOM model for the Gulf of Maine) has much finer currents for the bays; worth trying.
+- **Lightning / CAPE layer** for thunderstorm risk.
 - **Crossing planner extras** (designed): best launch window, ferry angle against current, return-by time.
 - **Float plan**: who's going, kayak colour, return time; shared with a contact; feeds the SOS caller name.
 - **Route editing**: drag waypoints; insert between two; name waypoints; import GPX.

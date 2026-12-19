@@ -33,6 +33,7 @@ struct ForecastView: View {
                         HourStrip(hours: hours, selected: $selected)
                         WindChart(hours: hours, selected: hours[i].time)
                         VisibilityRainChart(hours: hours, selected: hours[i].time)
+                        todaysMarine
                         if let water = hours[i].s.waterF, water < 60 { WaterNote(waterF: water) }
                     }
 
@@ -63,6 +64,34 @@ struct ForecastView: View {
                 }
             }
             .refreshable { await store.sync() }
+        }
+    }
+
+    @AppStorage("marineZone") private var zoneCode = "ANZ152"
+
+    /// Today's period of the NWS marine forecast for your zone, with a way to see the rest.
+    @ViewBuilder private var todaysMarine: some View {
+        let zone = MarineZone.all.first { $0.code == zoneCode } ?? MarineZone.all[0]
+        if let text = store.marineText, let forecast = CWFParser.zone(zone, in: text), let today = forecast.periods.first {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Marine forecast").font(.headline)
+                    Spacer()
+                    NavigationLink("View all") { MarineForecastView() }
+                        .font(.subheadline.weight(.semibold))
+                }
+                Text("\(zone.code) · \(zone.name)").font(.caption).foregroundStyle(.secondary)
+                ForEach(forecast.advisories, id: \.self) { a in
+                    Label(a, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color(red: 0.48, green: 0.29, blue: 0.02))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                PeriodCard(period: today)
+                    .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
+            }
+            .padding(14)
+            .background(.background, in: .rect(cornerRadius: 16))
         }
     }
 

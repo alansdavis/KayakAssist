@@ -90,6 +90,19 @@ struct TidesView: View {
             }
         }
         .chartXAxis { AxisMarks(values: .stride(by: .hour, count: 6)) { AxisValueLabel(format: .dateTime.hour()) } }
+        .chartYScale(domain: tideScale)
+    }
+
+    /// The same height scale every day at a station: from its lowest low (or 0) to its highest
+    /// high in the year's predictions, rounded up to 5 ft. About 0–15 ft in the midcoast,
+    /// more where the range is bigger Down East.
+    private var tideScale: ClosedRange<Double> {
+        let events = store.tides[station.id] ?? []
+        let high = events.map(\.feet).max() ?? 12
+        let low = events.map(\.feet).min() ?? 0
+        let top = (high / 5).rounded(.up) * 5
+        let bottom = low < 0 ? (low / 1).rounded(.down) : 0
+        return bottom...max(top, 5)
     }
 
     private var currentsSection: some View {

@@ -2,12 +2,12 @@ import Foundation
 
 /// Map overlays the user can switch on and off independently.
 enum Overlay: String, CaseIterable, Identifiable {
-    case wind, current, tide, weather, route, track, predicted, course
+    case forecastMap, current, tide, weather, route, track, predicted, course
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .wind: "Wind"
+        case .forecastMap: "Forecast map"
         case .current: "Current"
         case .tide: "Tide"
         case .weather: "Weather"
@@ -20,7 +20,7 @@ enum Overlay: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .wind: "wind"
+        case .forecastMap: "square.3.layers.3d.top.filled"
         case .current: "arrow.left.arrow.right"
         case .tide: "water.waves"
         case .weather: "cloud.sun"

@@ -5,11 +5,13 @@ import SwiftUI
 struct ToolGridView: View {
     @Bindable var settings: MapSettings
     @Bindable var tracker: TrackService
+    @Bindable var fields: FieldStore
     var onClose: () -> Void
 
     @State private var showSave = false
     @State private var showNewTrack = false
     @State private var trackName = ""
+    @State private var showCharts = false
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 18), count: 4)
 
@@ -42,6 +44,8 @@ struct ToolGridView: View {
                         }
                     }
 
+                    forecastMapSection
+
                     trackingSection
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -51,12 +55,64 @@ struct ToolGridView: View {
                         }
                         .pickerStyle(.segmented)
                         Text(detailHint).font(.footnote).foregroundStyle(.secondary)
+                        Button { showCharts = true } label: {
+                            Label("Offline charts…", systemImage: "square.stack.3d.down.right")
+                        }
+                        .buttonStyle(.bordered)
                     }
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 40)
             }
             .scrollBounceBehavior(.basedOnSize)
+        }
+        .sheet(isPresented: $showCharts) { ChartsView() }
+    }
+
+    /// Which coloured forecast layer, which model, and whether streaks move.
+    private var forecastMapSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Forecast map").font(.headline)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(FieldLayer.allCases) { layer in
+                    let on = settings.fieldLayer == layer && settings.overlays.contains(.forecastMap)
+                    Button {
+                        settings.fieldLayer = layer
+                        settings.overlays.insert(.forecastMap)
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: layer.symbol).font(.title3)
+                            Text(layer.title).font(.caption2.weight(.semibold))
+                                .lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .foregroundStyle(on ? Color.white : Color.primary)
+                        .background(on ? Color.accentColor : Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            HStack {
+                Text("Model").font(.subheadline)
+                Spacer()
+                Picker("Model", selection: $fields.model) {
+                    ForEach(ForecastModel.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.menu)
+            }
+            Toggle("Moving streaks", isOn: $settings.animateFlow).font(.subheadline)
+            Group {
+                if fields.isSyncing {
+                    Text("Downloading the forecast map…")
+                } else if let data = fields.data {
+                    Text("\(data.model.title) forecast, downloaded \(data.downloaded.formatted(.relative(presentation: .named))). Streaks stay still while you record a track, to save battery.")
+                } else {
+                    Text("No forecast map yet. It downloads when you're online.")
+                }
+                if let error = fields.lastError { Text(error).foregroundStyle(.red) }
+            }
+            .font(.footnote).foregroundStyle(.secondary)
         }
     }
 

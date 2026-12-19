@@ -1,3 +1,4 @@
+import MapLibre
 import SwiftUI
 
 /// Home screen: NOAA chart at your position. Long press the chart for the tool grid
@@ -10,19 +11,26 @@ struct MapHomeView: View {
     @Environment(RouteStore.self) private var routes
     @Environment(TideStore.self) private var tideStore
     @Environment(WeatherStore.self) private var weather
+    @Environment(FieldStore.self) private var fields
     @State private var settings = MapSettings()
     @State private var controller = MapController()
     @State private var showTools = false
-    @State private var showSOS = false
+    @State private var fieldImage: FieldImage?
+    @State private var visibleBounds: MLNCoordinateBounds?
+    @State private var readoutAt: LatLon?
 
     var body: some View {
         ZStack(alignment: .bottom) {
             ChartMapView(controller: controller, detail: settings.detail, online: network.isOnline,
                          onLongPress: { showTools = true },
+                         onRegionChange: { bounds, _ in visibleBounds = bounds },
                          trackPoints: showsTrack ? tracker.points : [],
                          trackTime: settings.showTimeline ? time.selected : nil,
                          followUser: tracker.isTracking,
-                         overlays: overlays)
+                         overlays: overlays,
+                         field: showsField ? fieldImage : nil,
+                         onMapTap: { readoutAt = readoutAt == nil ? LatLon($0) : nil })
+                .overlay { streaks }
                 .ignoresSafeArea(edges: .top)
                 .overlay(alignment: .top) {
                     VStack(spacing: 6) {
@@ -30,20 +38,11 @@ struct MapHomeView: View {
                         if tracker.isTracking, routes.active != nil { progressChip }
                         if settings.overlays.contains(.tide) { tideChip }
                         if settings.overlays.contains(.weather) { weatherChip }
+                        if let readoutAt { PointReadout(at: readoutAt, time: overlayTime) { self.readoutAt = nil } }
                     }
                 }
 
             VStack(spacing: 10) {
-                HStack {
-                    Spacer()
-                    Button { showSOS = true } label: {
-                        Text("SOS").font(.subheadline.weight(.heavy)).foregroundStyle(.white)
-                            .frame(width: 48, height: 48)
-                            .background(Color(red: 0.61, green: 0.11, blue: 0.11), in: .rect(cornerRadius: 12))
-                    }
-                    .accessibilityLabel("Emergency")
-                }
-                .padding(.horizontal, 12)
                 if settings.showZoomButtons {
                     HStack {
                         Spacer()
@@ -51,6 +50,10 @@ struct MapHomeView: View {
                     }
                     .padding(.horizontal, 12)
                     .transition(.opacity)
+                }
+                if showsField, let data = fields.data {
+                    FieldLegend(layer: settings.fieldLayer, model: data.model)
+                        .padding(.horizontal, 12)
                 }
                 if settings.showTimeline {
                     timeline
@@ -61,9 +64,9 @@ struct MapHomeView: View {
             .animation(.snappy, value: settings.showTimeline)
             .animation(.snappy, value: settings.showZoomButtons)
         }
-        .fullScreenCover(isPresented: $showSOS) { EmergencyView() }
+        .task(id: fieldKey) { await renderField() }
         .sheet(isPresented: $showTools) {
-            ToolGridView(settings: settings, tracker: tracker) { showTools = false }
+            ToolGridView(settings: settings, tracker: tracker, fields: fields) { showTools = false }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(.regularMaterial)
@@ -73,6 +76,31 @@ struct MapHomeView: View {
     }
 
     private var showsTrack: Bool { settings.overlays.contains(.track) }
+
+    // MARK: - Forecast map layer
+
+    private var showsField: Bool { settings.overlays.contains(.forecastMap) }
+
+    /// Changes when the picture needs redrawing: layer, data, or the time (10-minute steps).
+    private var fieldKey: String {
+        guard showsField, let data = fields.data else { return "off" }
+        return "\(settings.fieldLayer.rawValue)-\(data.model.rawValue)-\(data.downloaded.timeIntervalSince1970)-\(Int(overlayTime.timeIntervalSince1970 / 600))"
+    }
+
+    private func renderField() async {
+        guard showsField, let data = fields.data else { fieldImage = nil; return }
+        let layer = settings.fieldLayer, at = overlayTime
+        fieldImage = await Task.detached(priority: .userInitiated) {
+            FieldImage.render(layer, data: data, time: at)
+        }.value
+    }
+
+    @ViewBuilder private var streaks: some View {
+        if showsField, let data = fields.data, let flow = settings.fieldLayer.streaks {
+            FlowStreaksView(data: data, speed: flow.speed, direction: flow.direction, time: overlayTime,
+                            bounds: visibleBounds, animated: settings.animateFlow && !tracker.isTracking)
+        }
+    }
 
     /// Distance, time and average speed for the current track.
     private var trackChip: some View {
@@ -164,7 +192,6 @@ struct MapHomeView: View {
 
     private var overlays: MapOverlays {
         var o = MapOverlays()
-        if settings.overlays.contains(.wind) { o.arrows += weather.windArrows(at: overlayTime) }
         if settings.overlays.contains(.weather) { o.shades = weather.shades(at: overlayTime) }
         if settings.overlays.contains(.current) {
             o.arrows += TideStore.currentStations.compactMap { cs in
