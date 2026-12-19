@@ -140,6 +140,12 @@ struct MapHomeView: View {
                 .labelStyle(.titleAndIcon)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(.regularMaterial, in: .capsule)
+                if !s.isGoodToGo {
+                    Text(s.kayakRead)
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(.regularMaterial, in: .capsule)
+                }
             }
         }
     }

@@ -56,6 +56,10 @@ final class WeatherStore {
     /// The latest NWS Coastal Waters Forecast for the Gray, ME office (covers ANZ150–153).
     private(set) var marineText: String?
     private(set) var marineIssued: Date?
+    /// Forecasts as issued over the last week, to compare with what the buoy measured.
+    private(set) var marineHistory: [MarineIssue] = []
+    /// Daily maxima at NDBC buoy 44007, newest first.
+    private(set) var buoyDays: [BuoyDay] = []
     private(set) var lastSync: Date? = UserDefaults.standard.object(forKey: "weatherLastSync") as? Date
     private(set) var isSyncing = false
     private(set) var lastError: String?
@@ -116,7 +120,21 @@ final class WeatherStore {
             let grid = try await Self.fetchGrid()
             guard !grid.isEmpty else { throw URLError(.cannotLoadFromNetwork) }
             cells = grid
-            if let marine = try? await Self.fetchMarineText() { marineText = marine.text; marineIssued = marine.issued }
+            if let marine = try? await Self.fetchMarineText() {
+                marineText = marine.text
+                marineIssued = marine.issued
+                if let issued = marine.issued, !marineHistory.contains(where: { $0.issued == issued }) {
+                    marineHistory.append(MarineIssue(issued: issued, text: marine.text))
+                    let weekAgo = Date().addingTimeInterval(-8 * 86400)
+                    marineHistory = marineHistory.filter { $0.issued > weekAgo }.sorted { $0.issued < $1.issued }
+                }
+            }
+            // Also keep the first forecast issued on each of the last three days.
+            if let past = try? await Self.fetchPastMarine(skipping: Set(marineHistory.map(\.issued))) {
+                let weekAgo = Date().addingTimeInterval(-8 * 86400)
+                marineHistory = (marineHistory + past).filter { $0.issued > weekAgo }.sorted { $0.issued < $1.issued }
+            }
+            if let buoy = try? await Self.fetchBuoy() { buoyDays = buoy }
             if let water = try? await Self.fetchWaterTemp() { waterF = water }
             lastSync = Date()
             UserDefaults.standard.set(lastSync, forKey: "weatherLastSync")
@@ -249,6 +267,40 @@ final class WeatherStore {
         return (text, (product["issuanceTime"] as? String).flatMap { iso.date(from: $0) })
     }
 
+    private static func fetchPastMarine(skipping known: Set<Date>) async throws -> [MarineIssue] {
+        let listURL = URL(string: "https://api.weather.gov/products/types/CWF/locations/GYX")!
+        let listData = try await get(listURL)
+        guard let list = try JSONSerialization.jsonObject(with: listData) as? [String: Any],
+              let graph = list["@graph"] as? [[String: Any]] else { return [] }
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        var picks: [(id: String, issued: Date)] = []
+        for back in 1...3 {
+            guard let day = cal.date(byAdding: .day, value: -back, to: today) else { continue }
+            let onDay = graph.compactMap { item -> (id: String, issued: Date)? in
+                guard let id = item["id"] as? String, let t = (item["issuanceTime"] as? String).flatMap({ iso.date(from: $0) }),
+                      cal.isDate(t, inSameDayAs: day) else { return nil }
+                return (id, t)
+            }
+            if let earliest = onDay.min(by: { $0.issued < $1.issued }), !known.contains(earliest.issued) { picks.append(earliest) }
+        }
+        var out: [MarineIssue] = []
+        for pick in picks {
+            let data = try await get(URL(string: "https://api.weather.gov/products/\(pick.id)")!)
+            if let product = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let text = product["productText"] as? String {
+                out.append(MarineIssue(issued: pick.issued, text: text))
+            }
+        }
+        return out
+    }
+
+    private static func fetchBuoy() async throws -> [BuoyDay] {
+        let url = URL(string: "https://www.ndbc.noaa.gov/data/realtime2/\(NDBC.station).txt")!
+        let data = try await get(url)
+        return NDBC.dailyMaxima(String(decoding: data, as: UTF8.self))
+    }
+
     /// Latest water temperature at NOAA's Rockland station.
     private static func fetchWaterTemp() async throws -> Double? {
         let url = URL(string: "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=water_temperature&station=8415490&date=latest&units=english&time_zone=gmt&format=json&application=KayakAssist")!
@@ -262,6 +314,7 @@ final class WeatherStore {
 
     private struct Cache: Codable {
         var cells: [WeatherCell]; var waterF: Double?; var marineText: String?; var marineIssued: Date?
+        var marineHistory: [MarineIssue]?; var buoyDays: [BuoyDay]?
     }
 
     private var cacheURL: URL? {
@@ -272,7 +325,8 @@ final class WeatherStore {
 
     private func saveCache() {
         guard let cacheURL else { return }
-        let cache = Cache(cells: cells, waterF: waterF, marineText: marineText, marineIssued: marineIssued)
+        let cache = Cache(cells: cells, waterF: waterF, marineText: marineText, marineIssued: marineIssued,
+                          marineHistory: marineHistory, buoyDays: buoyDays)
         try? JSONEncoder().encode(cache).write(to: cacheURL, options: .atomic)
     }
 
@@ -283,5 +337,7 @@ final class WeatherStore {
         waterF = cache.waterF
         marineText = cache.marineText
         marineIssued = cache.marineIssued
+        marineHistory = cache.marineHistory ?? []
+        buoyDays = cache.buoyDays ?? []
     }
 }
