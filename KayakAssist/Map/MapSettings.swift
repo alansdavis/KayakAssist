@@ -13,6 +13,11 @@ final class MapSettings {
         didSet { UserDefaults.standard.set(fieldLayer.rawValue, forKey: "fieldLayer") }
     }
 
+    /// How strongly the forecast layer is drawn over the chart (0.2–1). Remembered.
+    var fieldOpacity: Double = UserDefaults.standard.object(forKey: "fieldOpacity") as? Double ?? 0.45 {
+        didSet { UserDefaults.standard.set(fieldOpacity, forKey: "fieldOpacity") }
+    }
+
     /// Moving streaks for wind and waves. Always still while recording a track, to save battery.
     var animateFlow: Bool = UserDefaults.standard.object(forKey: "animateFlow") as? Bool ?? true {
         didSet { UserDefaults.standard.set(animateFlow, forKey: "animateFlow") }

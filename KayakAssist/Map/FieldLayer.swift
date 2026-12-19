@@ -130,13 +130,16 @@ enum FieldLayer: String, CaseIterable, Identifiable {
 /// A rendered forecast layer, ready to put on the map. Equal ids mean the same picture.
 struct FieldImage: Equatable {
     let id: String
+    /// 0 = regional (drawn first), 1 = detailed local grid on top.
+    let slot: Int
     let image: UIImage
     let south: Double, north: Double, west: Double, east: Double
 
     static func == (a: FieldImage, b: FieldImage) -> Bool { a.id == b.id }
 
-    /// Paints `layer` at `time` over the data's area, 4 px per 0.01°.
-    static func render(_ layer: FieldLayer, data: FieldData, time: Date) -> FieldImage? {
+    /// Paints `layer` at `time` over the data's area. With `feather`, the edges fade out so a
+    /// detailed grid blends into the coarse one beneath it.
+    static func render(_ layer: FieldLayer, data: FieldData, time: Date, slot: Int, feather: Bool) -> FieldImage? {
         guard let south = data.lats.first, let north = data.lats.last,
               let west = data.lons.first, let east = data.lons.last else { return nil }
         let w = 340, h = 220
@@ -150,7 +153,11 @@ struct FieldImage: Equatable {
             for x in 0..<w {
                 let lon = west + (east - west) * (Double(x) + 0.5) / Double(w)
                 guard let v = data.value(layer.kind, at: LatLon(lat: lat, lon: lon), time: time) else { continue }
-                let c = layer.color(v)
+                var c = layer.color(v)
+                if feather {
+                    let edge = min(Double(x), Double(w - 1 - x), Double(y) * Double(w) / Double(h), Double(h - 1 - y) * Double(w) / Double(h))
+                    c.3 *= min(1, edge / 24)
+                }
                 let i = (y * w + x) * 4
                 // Premultiplied RGBA.
                 pixels[i] = UInt8(c.0 * c.3 * 255); pixels[i + 1] = UInt8(c.1 * c.3 * 255)
@@ -166,33 +173,46 @@ struct FieldImage: Equatable {
                                provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
         else { return nil }
         let hour = Int(time.timeIntervalSince1970 / 600)
-        return FieldImage(id: "\(layer.rawValue)-\(data.model.rawValue)-\(Int(data.downloaded.timeIntervalSince1970))-\(hour)",
-                          image: UIImage(cgImage: cg), south: south, north: north, west: west, east: east)
+        return FieldImage(id: "\(slot)-\(layer.rawValue)-\(data.model.rawValue)-\(Int(data.downloaded.timeIntervalSince1970))-\(hour)",
+                          slot: slot, image: UIImage(cgImage: cg), south: south, north: north, west: west, east: east)
     }
 
-    /// Puts the picture on the map just above the chart, or removes it.
-    static func apply(_ field: FieldImage?, to style: MLNStyle) {
-        let id = "forecast-field"
-        guard let field else {
-            if let layer = style.layer(withIdentifier: "\(id)-layer") { style.removeLayer(layer) }
-            if let source = style.source(withIdentifier: id) { style.removeSource(source) }
-            return
+    /// Puts the pictures on the map just above the chart (regional under detailed), at
+    /// `opacity`, or removes them.
+    static func apply(_ fields: [FieldImage], opacity: Double, to style: MLNStyle) {
+        for slot in 0...1 {
+            let id = "forecast-field-\(slot)"
+            guard let field = fields.first(where: { $0.slot == slot }) else {
+                if let layer = style.layer(withIdentifier: "\(id)-layer") { style.removeLayer(layer) }
+                if let source = style.source(withIdentifier: id) { style.removeSource(source) }
+                continue
+            }
+            let quad = MLNCoordinateQuad(
+                topLeft: .init(latitude: field.north, longitude: field.west),
+                bottomLeft: .init(latitude: field.south, longitude: field.west),
+                bottomRight: .init(latitude: field.south, longitude: field.east),
+                topRight: .init(latitude: field.north, longitude: field.east))
+            if let source = style.source(withIdentifier: id) as? MLNImageSource {
+                source.coordinates = quad
+                source.image = field.image
+                (style.layer(withIdentifier: "\(id)-layer") as? MLNRasterStyleLayer)?.rasterOpacity =
+                    NSExpression(forConstantValue: opacity)
+                continue
+            }
+            let source = MLNImageSource(identifier: id, coordinateQuad: quad, image: field.image)
+            style.addSource(source)
+            let layer = MLNRasterStyleLayer(identifier: "\(id)-layer", source: source)
+            layer.rasterFadeDuration = NSExpression(forConstantValue: 0)
+            layer.rasterOpacity = NSExpression(forConstantValue: opacity)
+            // Regional just above the chart; detailed just above regional.
+            if slot == 1, let below = style.layer(withIdentifier: "forecast-field-0-layer") {
+                style.insertLayer(layer, above: below)
+            } else if let chart = style.layer(withIdentifier: "noaa-chart") {
+                style.insertLayer(layer, above: chart)
+            } else {
+                style.addLayer(layer)
+            }
         }
-        let quad = MLNCoordinateQuad(
-            topLeft: .init(latitude: field.north, longitude: field.west),
-            bottomLeft: .init(latitude: field.south, longitude: field.west),
-            bottomRight: .init(latitude: field.south, longitude: field.east),
-            topRight: .init(latitude: field.north, longitude: field.east))
-        if let source = style.source(withIdentifier: id) as? MLNImageSource {
-            source.coordinates = quad
-            source.image = field.image
-            return
-        }
-        let source = MLNImageSource(identifier: id, coordinateQuad: quad, image: field.image)
-        style.addSource(source)
-        let layer = MLNRasterStyleLayer(identifier: "\(id)-layer", source: source)
-        layer.rasterFadeDuration = NSExpression(forConstantValue: 0)
-        if let chart = style.layer(withIdentifier: "noaa-chart") { style.insertLayer(layer, above: chart) } else { style.addLayer(layer) }
     }
 }
 
@@ -200,6 +220,7 @@ struct FieldImage: Equatable {
 struct FieldLegend: View {
     let layer: FieldLayer
     let model: ForecastModel
+    var opacity: Double = 1
 
     var body: some View {
         let lo = layer.stops.first!.0, hi = layer.stops.last!.0
@@ -207,7 +228,7 @@ struct FieldLegend: View {
             Text(model.title).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 4).fill(layer.gradient)
+                    RoundedRectangle(cornerRadius: 4).fill(layer.gradient).opacity(0.35 + 0.65 * opacity)
                     ForEach(layer.ticks, id: \.self) { t in
                         Text(t < 1 ? String(format: "%g", t) : String(format: "%.0f", t))
                             .font(.caption2.weight(.bold).monospacedDigit())

@@ -5,7 +5,7 @@ import SwiftUI
 /// Animated while you plan; when `animated` is false (e.g. recording a track) they
 /// are drawn once as still streaks to save battery.
 struct FlowStreaksView: View {
-    let data: FieldData
+    let data: FieldSet
     let speed: FieldKind
     let direction: FieldKind
     let time: Date

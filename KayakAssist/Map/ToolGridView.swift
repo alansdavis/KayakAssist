@@ -101,11 +101,16 @@ struct ToolGridView: View {
                 }
                 .pickerStyle(.menu)
             }
+            HStack {
+                Text("Layer strength").font(.subheadline)
+                Slider(value: $settings.fieldOpacity, in: 0.2...1)
+                Text("\(Int(settings.fieldOpacity * 100))%").font(.subheadline.monospacedDigit()).frame(width: 44, alignment: .trailing)
+            }
             Toggle("Moving streaks", isOn: $settings.animateFlow).font(.subheadline)
             Group {
                 if fields.isSyncing {
                     Text("Downloading the forecast map…")
-                } else if let data = fields.data {
+                } else if let data = fields.set {
                     Text("\(data.model.title) forecast, downloaded \(data.downloaded.formatted(.relative(presentation: .named))). Streaks stay still while you record a track, to save battery.")
                 } else {
                     Text("No forecast map yet. It downloads when you're online.")

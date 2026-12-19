@@ -22,8 +22,10 @@ struct ChartMapView: UIViewRepresentable {
     var followUser = false
     /// Route, planned / predicted progress, arrows and shaded areas.
     var overlays = MapOverlays()
-    /// Coloured forecast layer (wind, waves, rain…) drawn just above the chart.
-    var field: FieldImage? = nil
+    /// Coloured forecast layer pictures (wind, waves, rain…) drawn just above the chart.
+    var fields: [FieldImage] = []
+    /// How strongly the forecast layer is drawn, 0–1.
+    var fieldOpacity: Double = 0.55
     /// Tap on the chart (not on a waypoint). Nil: taps do nothing.
     var onMapTap: ((CLLocationCoordinate2D) -> Void)? = nil
     /// Tap on a route waypoint (index).
@@ -85,9 +87,10 @@ struct ChartMapView: UIViewRepresentable {
         coordinator.onMapTap = onMapTap
         coordinator.onWaypointTap = onWaypointTap
         controller.mapView = map
-        if coordinator.field != field {
-            coordinator.field = field
-            if let style = map.style { FieldImage.apply(field, to: style) }
+        if coordinator.fields != fields || coordinator.fieldOpacity != fieldOpacity {
+            coordinator.fields = fields
+            coordinator.fieldOpacity = fieldOpacity
+            if let style = map.style { FieldImage.apply(fields, opacity: fieldOpacity, to: style) }
         }
         if coordinator.overlays != overlays {
             coordinator.overlays = overlays
@@ -119,7 +122,8 @@ struct ChartMapView: UIViewRepresentable {
         var trackTime: Date?
         var followUser = false
         var overlays = MapOverlays()
-        var field: FieldImage?
+        var fields: [FieldImage] = []
+        var fieldOpacity = 0.55
         var onMapTap: ((CLLocationCoordinate2D) -> Void)?
         var onWaypointTap: ((Int) -> Void)?
         private var refollow: DispatchWorkItem?
@@ -135,7 +139,7 @@ struct ChartMapView: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             ChartStyle.apply(detail, maxZoom: maxZoom, to: style)
-            FieldImage.apply(field, to: style)
+            FieldImage.apply(fields, opacity: fieldOpacity, to: style)
             OverlayLayers.render(overlays, on: style)
             TrackLayers.render(trackPoints, upTo: trackTime, on: style)
             onRegionChange?(mapView.visibleCoordinateBounds, mapView.zoomLevel)

@@ -8,7 +8,7 @@ struct PointReadout: View {
     let onClose: () -> Void
 
     var body: some View {
-        let d = fields.data
+        let d = fields.set
         func v(_ k: FieldKind) -> Double? { d?.value(k, at: at, time: time) }
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {

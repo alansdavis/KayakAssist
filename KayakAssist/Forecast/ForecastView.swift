@@ -97,7 +97,7 @@ struct ForecastView: View {
 
     /// When the forecasts on the phone were last updated: the older of the NWS and map downloads.
     private var savedAt: Date? {
-        [store.lastSync, fields.data?.downloaded].compactMap { $0 }.min()
+        [store.lastSync, fields.set?.downloaded].compactMap { $0 }.min()
     }
 
     /// First and last thunder hour in the next 24.

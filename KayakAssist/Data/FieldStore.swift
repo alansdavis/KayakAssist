@@ -90,17 +90,50 @@ struct FieldData: Codable {
     }
 }
 
+/// The detailed midcoast grid on top of a coarser Gulf of Maine grid: values come from the
+/// detailed one where it covers, otherwise the regional one.
+struct FieldSet {
+    let local: FieldData?
+    let regional: FieldData?
+
+    var model: ForecastModel { (local ?? regional)!.model }
+    var downloaded: Date { [local?.downloaded, regional?.downloaded].compactMap { $0 }.min() ?? .distantPast }
+
+    func contains(_ p: LatLon) -> Bool { (local?.contains(p) ?? false) || (regional?.contains(p) ?? false) }
+
+    func value(_ kind: FieldKind, at p: LatLon, time: Date) -> Double? {
+        local?.value(kind, at: p, time: time) ?? regional?.value(kind, at: p, time: time)
+    }
+
+    func flow(speed: FieldKind, from dir: FieldKind, at p: LatLon, time: Date) -> (east: Double, north: Double)? {
+        local?.flow(speed: speed, from: dir, at: p, time: time) ?? regional?.flow(speed: speed, from: dir, at: p, time: time)
+    }
+}
+
 /// Downloads the gridded forecast (Open-Meteo weather + marine APIs) and keeps it for offline use.
 @Observable
 final class FieldStore {
+    /// An area of forecast grid points.
+    struct Area {
+        let south: Double, north: Double, west: Double, east: Double
+        let rows: Int, cols: Int
+    }
+
     /// Pemaquid to Penobscot Bay and offshore; about 7 km between grid points.
-    static let south = 43.55, north = 44.40, west = -70.25, east = -68.55
-    static let rows = 12, cols = 20
+    static let local = Area(south: 43.55, north: 44.40, west: -70.25, east: -68.55, rows: 12, cols: 20)
+    /// Cape Cod to the Bay of Fundy, about 25 km between points, so the map is coloured when zoomed out.
+    static let regional = Area(south: 41.6, north: 45.4, west: -71.4, east: -65.8, rows: 13, cols: 18)
     static let hours = 72
     /// Each grid point counts toward Open-Meteo's free daily allowance, so refresh at most every 3 hours.
     static let refreshEvery: TimeInterval = 3 * 3600
 
+    /// Detailed midcoast grid.
     private(set) var data: FieldData?
+    /// Coarse Gulf of Maine grid.
+    private(set) var regional: FieldData?
+
+    /// Both grids together, for drawing and readouts.
+    var set: FieldSet? { data == nil && regional == nil ? nil : FieldSet(local: data, regional: regional) }
     private(set) var isSyncing = false
     private(set) var lastError: String?
 
@@ -125,61 +158,66 @@ final class FieldStore {
         isSyncing = true
         lastError = nil
         defer { isSyncing = false }
-        let lats = (0..<Self.rows).map { Self.south + (Self.north - Self.south) * Double($0) / Double(Self.rows - 1) }
-        let lons = (0..<Self.cols).map { Self.west + (Self.east - Self.west) * Double($0) / Double(Self.cols - 1) }
-        let points = lats.flatMap { lat in lons.map { LatLon(lat: lat, lon: $0) } }
         do {
-            var weather: [[String: [Double?]]] = []
-            var marine: [[String: [Double?]]] = []
-            var times: [Date] = []
-            var visibilityUnit = "m"
-            for chunk in stride(from: 0, to: points.count, by: 60).map({ Array(points[$0..<min($0 + 60, points.count)]) }) {
-                let w = try await Self.fetch(base: "https://api.open-meteo.com/v1/forecast", points: chunk, extra: [
-                    "hourly": "wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,cloud_cover,visibility,temperature_2m",
-                    "wind_speed_unit": "kn", "temperature_unit": "fahrenheit", "precipitation_unit": "inch",
-                    "models": model.rawValue,
-                ])
-                weather += w.series
-                if times.isEmpty { times = w.times }
-                if let unit = w.units["visibility"] { visibilityUnit = unit }
-                let m = (try? await Self.fetch(base: "https://marine-api.open-meteo.com/v1/marine", points: chunk, extra: [
-                    "hourly": "wave_height,wave_direction,sea_surface_temperature",
-                    "length_unit": "imperial", "cell_selection": "sea",
-                ]))?.series
-                marine += m ?? Array(repeating: [:], count: chunk.count)
-            }
-            guard !times.isEmpty else { throw URLError(.cannotParseResponse) }
-
-            let n = times.count
-            func grid(_ series: [[String: [Double?]]], _ key: String, convert: (Double) -> Double = { $0 }) -> [Float] {
-                var out = [Float](repeating: .nan, count: n * points.count)
-                for (p, s) in series.enumerated() {
-                    guard let values = s[key] else { continue }
-                    for t in 0..<min(n, values.count) {
-                        if let v = values[t] { out[t * points.count + p] = Float(convert(v)) }
-                    }
-                }
-                return out
-            }
-            data = FieldData(
-                model: model, lats: lats, lons: lons, times: times,
-                values: [
-                    .wind: grid(weather, "wind_speed_10m"),
-                    .gust: grid(weather, "wind_gusts_10m"),
-                    .windDir: grid(weather, "wind_direction_10m"),
-                    .rain: grid(weather, "precipitation"),
-                    .cloud: grid(weather, "cloud_cover"),
-                    .visibility: grid(weather, "visibility") { visibilityUnit.contains("ft") ? $0 * 0.3048 / 1852 : $0 / 1852 },
-                    .air: grid(weather, "temperature_2m"),
-                    .waves: grid(marine, "wave_height"),
-                    .waveDir: grid(marine, "wave_direction"),
-                    .seaTemp: grid(marine, "sea_surface_temperature") { $0 * 9 / 5 + 32 },
-                ],
-                downloaded: Date())
+            data = try await Self.download(Self.local, model: model)
+            regional = try? await Self.download(Self.regional, model: model)
             saveCache()
         } catch {
             lastError = "Couldn't download the forecast map: \(error.localizedDescription)"
         }
+    }
+
+    private static func download(_ area: Area, model: ForecastModel) async throws -> FieldData {
+        let lats = (0..<area.rows).map { area.south + (area.north - area.south) * Double($0) / Double(area.rows - 1) }
+        let lons = (0..<area.cols).map { area.west + (area.east - area.west) * Double($0) / Double(area.cols - 1) }
+        let points = lats.flatMap { lat in lons.map { LatLon(lat: lat, lon: $0) } }
+        var weather: [[String: [Double?]]] = []
+        var marine: [[String: [Double?]]] = []
+        var times: [Date] = []
+        var visibilityUnit = "m"
+        for chunk in stride(from: 0, to: points.count, by: 60).map({ Array(points[$0..<min($0 + 60, points.count)]) }) {
+            let w = try await fetch(base: "https://api.open-meteo.com/v1/forecast", points: chunk, extra: [
+                "hourly": "wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,cloud_cover,visibility,temperature_2m",
+                "wind_speed_unit": "kn", "temperature_unit": "fahrenheit", "precipitation_unit": "inch",
+                "models": model.rawValue,
+            ])
+            weather += w.series
+            if times.isEmpty { times = w.times }
+            if let unit = w.units["visibility"] { visibilityUnit = unit }
+            let m = (try? await fetch(base: "https://marine-api.open-meteo.com/v1/marine", points: chunk, extra: [
+                "hourly": "wave_height,wave_direction,sea_surface_temperature",
+                "length_unit": "imperial", "cell_selection": "sea",
+            ]))?.series
+            marine += m ?? Array(repeating: [:], count: chunk.count)
+        }
+        guard !times.isEmpty else { throw URLError(.cannotParseResponse) }
+
+        let n = times.count
+        func grid(_ series: [[String: [Double?]]], _ key: String, convert: (Double) -> Double = { $0 }) -> [Float] {
+            var out = [Float](repeating: .nan, count: n * points.count)
+            for (p, s) in series.enumerated() {
+                guard let values = s[key] else { continue }
+                for t in 0..<min(n, values.count) {
+                    if let v = values[t] { out[t * points.count + p] = Float(convert(v)) }
+                }
+            }
+            return out
+        }
+        return FieldData(
+            model: model, lats: lats, lons: lons, times: times,
+            values: [
+                .wind: grid(weather, "wind_speed_10m"),
+                .gust: grid(weather, "wind_gusts_10m"),
+                .windDir: grid(weather, "wind_direction_10m"),
+                .rain: grid(weather, "precipitation"),
+                .cloud: grid(weather, "cloud_cover"),
+                .visibility: grid(weather, "visibility") { visibilityUnit.contains("ft") ? $0 * 0.3048 / 1852 : $0 / 1852 },
+                .air: grid(weather, "temperature_2m"),
+                .waves: grid(marine, "wave_height"),
+                .waveDir: grid(marine, "wave_direction"),
+                .seaTemp: grid(marine, "sea_surface_temperature") { $0 * 9 / 5 + 32 },
+            ],
+            downloaded: Date())
     }
 
     private static let isoHour: DateFormatter = {
@@ -233,19 +271,22 @@ final class FieldStore {
 
     private var cacheURL: URL? {
         try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("forecast-field.json")
+            .appendingPathComponent("forecast-field-v2.json")
     }
 
+    private struct Cache: Codable { var local: FieldData?; var regional: FieldData? }
+
     private func saveCache() {
-        guard let cacheURL, let data else { return }
+        guard let cacheURL else { return }
         let encoder = JSONEncoder()
         encoder.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
-        try? encoder.encode(data).write(to: cacheURL, options: .atomic)
+        try? encoder.encode(Cache(local: data, regional: regional)).write(to: cacheURL, options: .atomic)
     }
 
     private func loadCache() {
         guard let cacheURL, let raw = try? Data(contentsOf: cacheURL),
-              let saved = try? Self.decoder.decode(FieldData.self, from: raw) else { return }
-        data = saved
+              let saved = try? Self.decoder.decode(Cache.self, from: raw) else { return }
+        data = saved.local
+        regional = saved.regional
     }
 }

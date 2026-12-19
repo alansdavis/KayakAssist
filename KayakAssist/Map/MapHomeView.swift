@@ -15,7 +15,7 @@ struct MapHomeView: View {
     @State private var settings = MapSettings()
     @State private var controller = MapController()
     @State private var showTools = false
-    @State private var fieldImage: FieldImage?
+    @State private var fieldImages: [FieldImage] = []
     @State private var visibleBounds: MLNCoordinateBounds?
     @State private var readoutAt: LatLon?
 
@@ -28,7 +28,8 @@ struct MapHomeView: View {
                          trackTime: settings.showTimeline ? time.selected : nil,
                          followUser: tracker.isTracking,
                          overlays: overlays,
-                         field: showsField ? fieldImage : nil,
+                         fields: showsField ? fieldImages : [],
+                         fieldOpacity: settings.fieldOpacity,
                          onMapTap: { readoutAt = readoutAt == nil ? LatLon($0) : nil })
                 .overlay { streaks }
                 .ignoresSafeArea(edges: .top)
@@ -51,8 +52,8 @@ struct MapHomeView: View {
                     .padding(.horizontal, 12)
                     .transition(.opacity)
                 }
-                if showsField, let data = fields.data {
-                    FieldLegend(layer: settings.fieldLayer, model: data.model)
+                if showsField, let set = fields.set {
+                    FieldLegend(layer: settings.fieldLayer, model: set.model, opacity: settings.fieldOpacity)
                         .padding(.horizontal, 12)
                 }
                 if settings.showTimeline {
@@ -83,21 +84,24 @@ struct MapHomeView: View {
 
     /// Changes when the picture needs redrawing: layer, data, or the time (10-minute steps).
     private var fieldKey: String {
-        guard showsField, let data = fields.data else { return "off" }
-        return "\(settings.fieldLayer.rawValue)-\(data.model.rawValue)-\(data.downloaded.timeIntervalSince1970)-\(Int(overlayTime.timeIntervalSince1970 / 600))"
+        guard showsField, let set = fields.set else { return "off" }
+        return "\(settings.fieldLayer.rawValue)-\(set.model.rawValue)-\(set.downloaded.timeIntervalSince1970)-\(Int(overlayTime.timeIntervalSince1970 / 600))"
     }
 
     private func renderField() async {
-        guard showsField, let data = fields.data else { fieldImage = nil; return }
+        guard showsField, fields.set != nil else { fieldImages = []; return }
         let layer = settings.fieldLayer, at = overlayTime
-        fieldImage = await Task.detached(priority: .userInitiated) {
-            FieldImage.render(layer, data: data, time: at)
+        let regional = fields.regional, local = fields.data
+        fieldImages = await Task.detached(priority: .userInitiated) {
+            [regional.flatMap { FieldImage.render(layer, data: $0, time: at, slot: 0, feather: false) },
+             local.flatMap { FieldImage.render(layer, data: $0, time: at, slot: 1, feather: regional != nil) }]
+                .compactMap { $0 }
         }.value
     }
 
     @ViewBuilder private var streaks: some View {
-        if showsField, let data = fields.data, let flow = settings.fieldLayer.streaks {
-            FlowStreaksView(data: data, speed: flow.speed, direction: flow.direction, time: overlayTime,
+        if showsField, let set = fields.set, let flow = settings.fieldLayer.streaks {
+            FlowStreaksView(data: set, speed: flow.speed, direction: flow.direction, time: overlayTime,
                             bounds: visibleBounds, animated: settings.animateFlow && !tracker.isTracking)
         }
     }
