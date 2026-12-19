@@ -13,6 +13,7 @@ struct MapHomeView: View {
     @State private var settings = MapSettings()
     @State private var controller = MapController()
     @State private var showTools = false
+    @State private var showSOS = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -33,6 +34,16 @@ struct MapHomeView: View {
                 }
 
             VStack(spacing: 10) {
+                HStack {
+                    Spacer()
+                    Button { showSOS = true } label: {
+                        Text("SOS").font(.subheadline.weight(.heavy)).foregroundStyle(.white)
+                            .frame(width: 48, height: 48)
+                            .background(Color(red: 0.61, green: 0.11, blue: 0.11), in: .rect(cornerRadius: 12))
+                    }
+                    .accessibilityLabel("Emergency")
+                }
+                .padding(.horizontal, 12)
                 if settings.showZoomButtons {
                     HStack {
                         Spacer()
@@ -50,6 +61,7 @@ struct MapHomeView: View {
             .animation(.snappy, value: settings.showTimeline)
             .animation(.snappy, value: settings.showZoomButtons)
         }
+        .fullScreenCover(isPresented: $showSOS) { EmergencyView() }
         .sheet(isPresented: $showTools) {
             ToolGridView(settings: settings, tracker: tracker) { showTools = false }
                 .presentationDetents([.medium, .large])

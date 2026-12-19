@@ -11,14 +11,21 @@
   (visibility/fog, rain, thunder, air and water temperature) plus shaded fog/rain/storm areas;
   Forecast tab with the NWS coastal waters forecast text.
 
+- **Weather detail** (Forecast tab, from the design): conditions-coloured hero card, wind dial,
+  kayak read, thunder banner, hourly strip, wind and visibility/rain charts, cold-water note.
+- **Marine forecast**: zone picker, parsed periods with chips and kayak read, NWS text and synopsis,
+  past 3 days vs. buoy 44007.
+- **SOS**: red button on the map; position in DDM and decimal; nearest named place; MAYDAY call with
+  your caller name; Call 911 and Text position.
+
 ## Next
+- **Crossing planner extras** (designed): best launch window, ferry angle against current, return-by time.
+- **Float plan**: who's going, kayak colour, return time; shared with a contact; feeds the SOS caller name.
 - **Route editing**: drag waypoints; insert between two; name waypoints; import GPX.
 - **Magnetic variation** from the World Magnetic Model instead of a fixed 15° W.
 - **Predictions with current and wind**: adjust predicted speed and ETA for tidal current and headwind.
 - **Saved track on the chart**: open a saved track to view it, rename it.
 - **Forecast along a route**: wind and weather at each waypoint at its planned time.
-- **Marine forecast parsing**: plain-language summary per period and zone (design has the layout);
-  pick a zone (ANZ150–153); 3-day forecast vs. buoy history.
-- **SOS screen** (designed): position in degrees and minutes, nearest landmark, radio call text.
+- **More named places** for the SOS landmark (islands and points from the chart data).
 - **Trip prep**: one "Get ready" button that refreshes charts, tides, currents and forecast before launch,
   with the age of each shown.
